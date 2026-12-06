@@ -12,7 +12,7 @@
     "enableMultiJS": false,
     "targetPlatforms": ["basalt", "chalk", "diorite", "emery"],
     "watchapp": { "watchface": false },
-    "messageKeys": ["TITLE", "ARTIST", "SOURCE", "PLAYING", "VOLUME", "COMMAND"],
+    "messageKeys": ["TITLE", "ARTIST", "SOURCE", "PLAYING", "VOLUME", "COMMAND", "POSITION", "DURATION"],
     "resources": { "media": [] }
   }
 }

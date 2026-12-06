@@ -4,10 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.SystemClock
 import com.getpebble.android.kit.PebbleKit
 import com.getpebble.android.kit.Constants
 import com.getpebble.android.kit.util.PebbleDictionary
 import java.util.UUID
+import kotlin.math.abs
 
 /**
  * Talks to the watch app in /watch via the Pebble phone app (PebbleKit).
@@ -22,6 +24,8 @@ object PebbleBridge {
     private const val KEY_PLAYING = 10003
     private const val KEY_VOLUME = 10004
     private const val KEY_COMMAND = 10005
+    private const val KEY_POSITION = 10006
+    private const val KEY_DURATION = 10007
 
     private const val CMD_REFRESH = 0
     private const val CMD_PLAY_PAUSE = 1
@@ -33,6 +37,10 @@ object PebbleBridge {
 
     private var registered = false
     private var lastSent: PebbleDictionary? = null
+    // What the watch believes about position: it ticks once a second while playing.
+    private var sentPosSec = 0
+    private var sentAtMs = 0L
+    private var sentDurSec = -1
 
     fun start(context: Context) {
         if (registered) return
@@ -71,15 +79,27 @@ object PebbleBridge {
     /** Send the current state to the watch if it changed since the last push. */
     fun push(context: Context, ui: MediaUiState) {
         val s = ui.sessions.firstOrNull { it.id == ui.selectedId } ?: ui.sessions.firstOrNull()
-        val d = PebbleDictionary().apply {
+        fun build(extra: PebbleDictionary.() -> Unit = {}) = PebbleDictionary().apply {
             addString(KEY_TITLE, s?.title ?: "")
             addString(KEY_ARTIST, s?.artist ?: "")
             addString(KEY_SOURCE, s?.appLabel ?: "No media")
             addUint8(KEY_PLAYING, if (s?.isPlaying == true) 1 else 0)
             addUint8(KEY_VOLUME, (ui.volume * 100 / ui.maxVolume.coerceAtLeast(1)).toByte())
+            extra()
         }
-        if (d.toJsonString() == lastSent?.toJsonString()) return
+        val d = build() // no position: used to detect real state changes
+        val posSec = ((s?.positionMs ?: 0L) / 1000).toInt()
+        val durSec = ((s?.durationMs ?: 0L) / 1000).toInt()
+        val now = SystemClock.elapsedRealtime()
+        val watchPos = if (s?.isPlaying == true) sentPosSec + ((now - sentAtMs) / 1000).toInt() else sentPosSec
+
+        val stateChanged = d.toJsonString() != lastSent?.toJsonString() || durSec != sentDurSec
+        val drifted = abs(posSec - watchPos) > 2 // seek, buffering, or a missed tick
+        if (!stateChanged && !drifted) return
+
         lastSent = d
-        if (PebbleKit.isWatchConnected(context)) PebbleKit.sendDataToPebble(context, APP_UUID, d)
+        sentPosSec = posSec; sentAtMs = now; sentDurSec = durSec
+        val out = build { addInt32(KEY_POSITION, posSec); addInt32(KEY_DURATION, durSec) }
+        if (PebbleKit.isWatchConnected(context)) PebbleKit.sendDataToPebble(context, APP_UUID, out)
     }
 }

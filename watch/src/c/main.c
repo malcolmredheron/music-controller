@@ -14,6 +14,9 @@ static Layer *s_volume;
 static char s_source_buf[STR_LEN], s_title_buf[STR_LEN], s_artist_buf[STR_LEN];
 static bool s_playing;
 static int s_volume_pct = -1;
+static int s_pos, s_dur;  // seconds; phone sets them, tick_handler advances pos while playing
+static char s_status_buf[40];
+static Layer *s_progress;
 
 static void send_cmd(uint8_t cmd) {
   DictionaryIterator *out;
@@ -22,9 +25,43 @@ static void send_cmd(uint8_t cmd) {
   app_message_outbox_send();
 }
 
+static void fmt_time(char *out, size_t n, int sec) {
+  snprintf(out, n, "%d:%02d", sec / 60, sec % 60);
+}
+
 static void refresh_status(void) {
-  text_layer_set_text(s_status, s_title_buf[0] ? (s_playing ? "Playing" : "Paused") : "Waiting for phone...");
+  if (!s_title_buf[0]) {
+    text_layer_set_text(s_status, "Waiting for phone...");
+  } else {
+    char p[12], d[12];
+    fmt_time(p, sizeof p, s_pos);
+    if (s_dur > 0) {
+      fmt_time(d, sizeof d, s_dur);
+      snprintf(s_status_buf, sizeof s_status_buf, "%s %s / %s", s_playing ? "Playing" : "Paused", p, d);
+    } else {
+      snprintf(s_status_buf, sizeof s_status_buf, "%s %s", s_playing ? "Playing" : "Paused", p);
+    }
+    text_layer_set_text(s_status, s_status_buf);
+  }
   layer_mark_dirty(s_volume);
+  layer_mark_dirty(s_progress);
+}
+
+static void tick(struct tm *t, TimeUnits units) {
+  if (!s_playing) return;
+  if (s_dur == 0 || s_pos < s_dur) s_pos++;
+  refresh_status();
+}
+
+static void progress_draw(Layer *layer, GContext *g) {
+  GRect b = layer_get_bounds(layer);
+  graphics_context_set_stroke_color(g, GColorWhite);
+  graphics_draw_rect(g, b);
+  if (s_dur > 0) {
+    int w = b.size.w * (s_pos > s_dur ? s_dur : s_pos) / s_dur;
+    graphics_context_set_fill_color(g, GColorWhite);
+    graphics_fill_rect(g, GRect(0, 0, w, b.size.h), 0, GCornerNone);
+  }
 }
 
 static void inbox_received(DictionaryIterator *it, void *ctx) {
@@ -43,6 +80,8 @@ static void inbox_received(DictionaryIterator *it, void *ctx) {
   }
   if ((t = dict_find(it, MESSAGE_KEY_PLAYING))) s_playing = t->value->uint8 != 0;
   if ((t = dict_find(it, MESSAGE_KEY_VOLUME))) s_volume_pct = t->value->uint8;
+  if ((t = dict_find(it, MESSAGE_KEY_POSITION))) s_pos = t->value->int32;
+  if ((t = dict_find(it, MESSAGE_KEY_DURATION))) s_dur = t->value->int32;
   refresh_status();
 }
 
@@ -65,8 +104,8 @@ static void on_source(ClickRecognizerRef r, void *c) { send_cmd(CMD_NEXT_SOURCE)
 
 static void click_config(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_SELECT, on_play);
-  window_single_click_subscribe(BUTTON_ID_UP, on_prev);
-  window_single_click_subscribe(BUTTON_ID_DOWN, on_next);
+  window_single_click_subscribe(BUTTON_ID_UP, on_next);
+  window_single_click_subscribe(BUTTON_ID_DOWN, on_prev);
   window_long_click_subscribe(BUTTON_ID_UP, 500, on_vol_up, NULL);
   window_long_click_subscribe(BUTTON_ID_DOWN, 500, on_vol_down, NULL);
   window_long_click_subscribe(BUTTON_ID_SELECT, 500, on_source, NULL);
@@ -89,10 +128,13 @@ static void window_load(Window *w) {
   GTextAlignment al = PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft);
   window_set_background_color(w, GColorBlack);
 
-  s_source = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(18, 4), width, 20), FONT_KEY_GOTHIC_18, al);
-  s_title = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(40, 28), width, 62), FONT_KEY_GOTHIC_24_BOLD, al);
-  s_artist = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(104, 92), width, 24), FONT_KEY_GOTHIC_18, al);
+  s_source = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(14, 4), width, 20), FONT_KEY_GOTHIC_18, al);
+  s_title = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(32, 28), width, 62), FONT_KEY_GOTHIC_24_BOLD, al);
+  s_artist = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(88, 92), width, 24), FONT_KEY_GOTHIC_18, al);
   s_status = make_text(root, GRect(m, b.size.h - PBL_IF_ROUND_ELSE(54, 42), width, 20), FONT_KEY_GOTHIC_14, al);
+  s_progress = layer_create(GRect(m, b.size.h - PBL_IF_ROUND_ELSE(62, 50), width, 5));
+  layer_set_update_proc(s_progress, progress_draw);
+  layer_add_child(root, s_progress);
   s_volume = layer_create(GRect(m, b.size.h - PBL_IF_ROUND_ELSE(34, 20), width, 8));
   layer_set_update_proc(s_volume, volume_draw);
   layer_add_child(root, s_volume);
@@ -104,6 +146,7 @@ static void window_unload(Window *w) {
   text_layer_destroy(s_source); text_layer_destroy(s_title);
   text_layer_destroy(s_artist); text_layer_destroy(s_status);
   layer_destroy(s_volume);
+  layer_destroy(s_progress);
 }
 
 static void init(void) {
@@ -113,6 +156,7 @@ static void init(void) {
   window_stack_push(s_window, true);
   app_message_register_inbox_received(inbox_received);
   app_message_open(app_message_inbox_size_maximum() > 512 ? 512 : app_message_inbox_size_maximum(), 32);
+  tick_timer_service_subscribe(SECOND_UNIT, tick);
   send_cmd(CMD_REFRESH);
 }
 
