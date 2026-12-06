@@ -14,8 +14,6 @@ static char s_time_buf[12];
 static char s_source_buf[STR_LEN], s_title_buf[STR_LEN], s_artist_buf[STR_LEN];
 static bool s_playing;
 static int s_volume_pct = -1;
-static int s_pos, s_dur;  // seconds; phone sets them, tick_handler advances pos while playing
-static char s_status_buf[40];
 
 static void send_cmd(uint8_t cmd) {
   DictionaryIterator *out;
@@ -24,32 +22,21 @@ static void send_cmd(uint8_t cmd) {
   app_message_outbox_send();
 }
 
-static void fmt_time(char *out, size_t n, int sec) {
-  snprintf(out, n, "%d:%02d", sec / 60, sec % 60);
-}
-
 static void refresh_status(void) {
   if (!s_title_buf[0]) {
-    text_layer_set_text(s_time, "");
     text_layer_set_text(s_status, "Waiting for phone...");
-    return;
-  }
-  fmt_time(s_time_buf, sizeof s_time_buf, s_pos);
-  text_layer_set_text(s_time, s_time_buf);
-  if (s_dur > 0) {
-    char d[12];
-    fmt_time(d, sizeof d, s_dur);
-    snprintf(s_status_buf, sizeof s_status_buf, "%s / %s", s_playing ? "Playing" : "Paused", d);
   } else {
-    snprintf(s_status_buf, sizeof s_status_buf, "%s", s_playing ? "Playing" : "Paused");
+    text_layer_set_text(s_status, s_playing ? "Playing" : "Paused");
   }
-  text_layer_set_text(s_status, s_status_buf);
+}
+
+static void show_clock(struct tm *t) {
+  strftime(s_time_buf, sizeof s_time_buf, "%H:%M", t);  // 24-hour
+  text_layer_set_text(s_time, s_time_buf);
 }
 
 static void tick(struct tm *t, TimeUnits units) {
-  if (!s_playing) return;
-  if (s_dur == 0 || s_pos < s_dur) s_pos++;
-  refresh_status();
+  show_clock(t);
 }
 
 static void inbox_received(DictionaryIterator *it, void *ctx) {
@@ -68,8 +55,6 @@ static void inbox_received(DictionaryIterator *it, void *ctx) {
   }
   if ((t = dict_find(it, MESSAGE_KEY_PLAYING))) s_playing = t->value->uint8 != 0;
   if ((t = dict_find(it, MESSAGE_KEY_VOLUME))) s_volume_pct = t->value->uint8;
-  if ((t = dict_find(it, MESSAGE_KEY_POSITION))) s_pos = t->value->int32;
-  if ((t = dict_find(it, MESSAGE_KEY_DURATION))) s_dur = t->value->int32;
   refresh_status();
 }
 
@@ -112,6 +97,8 @@ static void window_load(Window *w) {
   s_time = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(108, 104), width, 40), FONT_KEY_LECO_32_BOLD_NUMBERS, al);
   s_status = make_text(root, GRect(m, b.size.h - PBL_IF_ROUND_ELSE(34, 22), width, 20), FONT_KEY_GOTHIC_14, al);
   text_layer_set_text(s_source, "Music");
+  time_t now = time(NULL);
+  show_clock(localtime(&now));
   refresh_status();
 }
 
@@ -127,7 +114,7 @@ static void init(void) {
   window_stack_push(s_window, true);
   app_message_register_inbox_received(inbox_received);
   app_message_open(app_message_inbox_size_maximum() > 512 ? 512 : app_message_inbox_size_maximum(), 32);
-  tick_timer_service_subscribe(SECOND_UNIT, tick);
+  tick_timer_service_subscribe(MINUTE_UNIT, tick);
   send_cmd(CMD_REFRESH);
 }
 
