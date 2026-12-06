@@ -44,8 +44,12 @@ object PebbleBridge {
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.getSerializableExtra(Constants.APP_UUID) != APP_UUID) return
                 PebbleKit.sendAckToPebble(c, intent.getIntExtra(Constants.TRANSACTION_ID, -1))
-                val data = PebbleDictionary.fromJson(intent.getStringExtra(Constants.MSG_DATA) ?: return)
-                handle(c, data.getInteger(KEY_COMMAND)?.toInt() ?: return)
+                // Never crash the app on a malformed message from outside.
+                runCatching {
+                    val data = PebbleDictionary.fromJson(intent.getStringExtra(Constants.MSG_DATA) ?: return)
+                    // The watch sends COMMAND as uint8; getInteger() rejects unsigned values.
+                    handle(c, data.getUnsignedIntegerAsLong(KEY_COMMAND)?.toInt() ?: return)
+                }.onFailure { android.util.Log.w("PebbleBridge", "bad message", it) }
             }
         }, IntentFilter(Constants.INTENT_APP_RECEIVE), Context.RECEIVER_EXPORTED)
     }
