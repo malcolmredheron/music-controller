@@ -7,6 +7,8 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -76,12 +78,12 @@ fun App() {
 
         // Source switcher
         if (ui.sessions.size > 1) {
-            Row(Modifier.testTag("sources"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.testTag("sources").horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ui.sessions.forEach { o ->
                     FilterChip(
                         selected = o.id == s.id,
                         onClick = { selected = o.id },
-                        label = { Text(o.appLabel) },
+                        label = { Text(o.appLabel, maxLines = 1, softWrap = false) },
                         leadingIcon = if (o.isPlaying) ({ Icon(Icons.Filled.GraphicEq, null) }) else null,
                     )
                 }

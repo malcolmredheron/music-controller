@@ -100,7 +100,7 @@ object MediaRepository {
                 id = id,
                 packageName = c.packageName,
                 // Several sessions from one app get told apart by tag.
-                appLabel = if (controllers.values.count { it.packageName == c.packageName } > 1) "$label ${c.tag}" else label,
+                appLabel = if (controllers.values.count { it.packageName == c.packageName } > 1) "$label ${c.tag.removePrefix("TestPlayer-")}" else label,
                 title = md?.getString(MediaMetadata.METADATA_KEY_TITLE),
                 artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                     ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
@@ -113,7 +113,7 @@ object MediaRepository {
                 canPrev = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
                 canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             )
-        }.sortedByDescending { it.isPlaying } // playing sessions first, like the lock screen
+        }.sortedWith(compareByDescending<SessionInfo> { it.isPlaying }.thenByDescending { it.title != null }) // like the lock screen
         _state.value = MediaUiState(
             hasAccess = true,
             sessions = sessions,
