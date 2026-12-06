@@ -69,6 +69,8 @@
           packages = [ pkgs.uv pkgs.python313 pkgs.nodejs pkgs.android-tools ];
           LD_LIBRARY_PATH = pebbleLibs;
           shellHook = ''
+            # waf must use the SDK arm toolchain; inherited compiler vars break it.
+            unset CC CXX CPP LD AR NM RANLIB STRIP OBJCOPY OBJDUMP CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
             export UV_TOOL_DIR="$PWD/.pebble-home/tool"
             export UV_TOOL_BIN_DIR="$PWD/.pebble-home/bin"
             export PATH="$UV_TOOL_BIN_DIR:$PWD/scripts:$PATH"
