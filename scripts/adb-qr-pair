@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Pair a phone with adb by QR code (phone: Developer options > Wireless debugging >
+# Pair device with QR code). Run inside `nix develop`; computer and phone must share a network.
+set -euo pipefail
+name="adbqr-$(head -c4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+pass="$(head -c6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+qrencode -t ansiutf8 -m 2 "WIFI:T:ADB;S:$name;P:$pass;;"
+echo "Scan the QR with: Wireless debugging > Pair device with QR code"
+echo "Waiting for the phone to advertise service $name ..."
+for _ in $(seq 120); do
+  addr=$(adb mdns services 2>/dev/null | awk -v n="$name" '$1==n && /_adb-tls-pairing/ {print $NF}')
+  [ -n "$addr" ] && break
+  sleep 1
+done
+[ -n "${addr:-}" ] || { echo "phone never appeared via mDNS (see notes in README)"; exit 1; }
+echo "Pairing with $addr"
+adb pair "$addr" "$pass"
+echo "Paired. Now use the IP:PORT shown on the main Wireless debugging screen:"
+echo "  adb connect <ip>:<port>"

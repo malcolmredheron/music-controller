@@ -46,6 +46,7 @@
             pkgs.jdk17
             pkgs.gradle
             pkgs.android-tools # adb
+            pkgs.qrencode      # scripts/adb-qr-pair
           ];
 
           JAVA_HOME = pkgs.jdk17.home;
