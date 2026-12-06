@@ -1,0 +1,18 @@
+{
+  "name": "music-controller",
+  "author": "malcolm",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Music Controller",
+    "uuid": "6f1d0b3e-6a52-4c0e-9d0e-3b1f5f6a2c11",
+    "sdkVersion": "3",
+    "enableMultiJS": false,
+    "targetPlatforms": ["basalt", "chalk", "diorite", "emery"],
+    "watchapp": { "watchface": false },
+    "messageKeys": ["TITLE", "ARTIST", "SOURCE", "PLAYING", "VOLUME", "COMMAND"],
+    "resources": { "media": [] }
+  }
+}

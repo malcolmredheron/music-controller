@@ -11,3 +11,5 @@ target/
 /watch/build/
 /watch/.lock-waf*
 /tmp/
+/watch/node_modules/
+.pebble-home/

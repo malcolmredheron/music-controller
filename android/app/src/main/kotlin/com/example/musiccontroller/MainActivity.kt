@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val ui by MediaRepository.state.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var selected by remember { mutableStateOf<String?>(null) }
+
 
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (!ui.hasAccess) {
@@ -74,7 +74,7 @@ fun App() {
             Text("Nothing is playing", style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("empty"))
             return@Column
         }
-        val s = ui.sessions.firstOrNull { it.id == selected } ?: ui.sessions.first()
+        val s = ui.sessions.first { it.id == ui.selectedId }
 
         // Source switcher
         if (ui.sessions.size > 1) {
@@ -82,7 +82,7 @@ fun App() {
                 ui.sessions.forEach { o ->
                     FilterChip(
                         selected = o.id == s.id,
-                        onClick = { selected = o.id },
+                        onClick = { MediaRepository.select(o.id) },
                         label = { Text(o.appLabel, maxLines = 1, softWrap = false) },
                         leadingIcon = if (o.isPlaying) ({ Icon(Icons.Filled.GraphicEq, null) }) else null,
                     )

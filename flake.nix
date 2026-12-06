@@ -30,6 +30,15 @@
         };
         androidSdk = androidComposition.androidsdk;
         sdkRoot = "${androidSdk}/libexec/android-sdk";
+
+        # Pebble SDK: the pebble-tool + SDK are prebuilt binaries, installed by
+        # scripts/pebble-setup into ~/.local/share/pebble-sdk. The emulator (qemu-pebble)
+        # needs these shared libs, found through nix-ld via LD_LIBRARY_PATH.
+        pebbleLibs = pkgs.lib.makeLibraryPath (with pkgs; [
+          pixman glib zlib SDL2 libpng libjpeg libslirp libX11 ncurses
+          stdenv.cc.cc.lib libepoxy libxkbcommon libGL alsa-lib libpulseaudio
+          libffi pcre2 libgbm openssl
+        ]);
       in {
         devShells.default = pkgs.mkShell {
           packages = [
@@ -52,6 +61,17 @@
             export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
             mkdir -p "$ANDROID_AVD_HOME"
             export PATH="$PWD/scripts:$PATH"
+          '';
+        };
+
+        devShells.pebble = pkgs.mkShellNoCC { # no CC: waf must use the SDK arm toolchain
+          packages = [ pkgs.uv pkgs.python313 pkgs.nodejs pkgs.android-tools ];
+          LD_LIBRARY_PATH = pebbleLibs;
+          shellHook = ''
+            export UV_TOOL_DIR="$PWD/.pebble-home/tool"
+            export UV_TOOL_BIN_DIR="$PWD/.pebble-home/bin"
+            export PATH="$UV_TOOL_BIN_DIR:$PWD/scripts:$PATH"
+            [ -x "$UV_TOOL_BIN_DIR/pebble" ] || echo "run: pebble-setup   (installs pebble-tool and the SDK)"
           '';
         };
       });

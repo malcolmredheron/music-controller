@@ -35,6 +35,7 @@ data class MediaUiState(
     val sessions: List<SessionInfo> = emptyList(),
     val volume: Int = 0,
     val maxVolume: Int = 1,
+    val selectedId: String? = null,
 )
 
 /** Process-wide holder; both the listener service and the activity use it. */
@@ -42,6 +43,7 @@ object MediaRepository {
     private val _state = MutableStateFlow(MediaUiState())
     val state: StateFlow<MediaUiState> = _state
 
+    private var selectedId: String? = null
     private var started = false
     private lateinit var appContext: Context
     private val controllers = mutableMapOf<String, MediaController>()
@@ -51,6 +53,7 @@ object MediaRepository {
     fun start(context: Context) {
         if (started) return
         started = true
+        PebbleBridge.start(context)
         appContext = context.applicationContext
         val msm = appContext.getSystemService(MediaSessionManager::class.java)
         val listener = ComponentName(appContext, MediaListenerService::class.java)
@@ -119,10 +122,23 @@ object MediaRepository {
             sessions = sessions,
             volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC),
             maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+            selectedId = (sessions.firstOrNull { it.id == selectedId } ?: sessions.firstOrNull())?.id,
         )
+        PebbleBridge.push(appContext, _state.value)
     }
 
     // --- Commands -------------------------------------------------------
+
+    fun selected(): SessionInfo? = _state.value.let { u -> u.sessions.firstOrNull { it.id == u.selectedId } }
+    fun select(id: String) { selectedId = id; publish() }
+    fun cycleSource() {
+        val l = _state.value.sessions; if (l.isEmpty()) return
+        val i = l.indexOfFirst { it.id == _state.value.selectedId }
+        select(l[(i + 1) % l.size].id)
+    }
+    fun adjustVolume(delta: Int) {
+        val u = _state.value; setVolume((u.volume + delta).coerceIn(0, u.maxVolume))
+    }
 
     private fun tc(id: String) = controllers[id]?.transportControls
 

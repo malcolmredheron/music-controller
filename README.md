@@ -1,0 +1,20 @@
+# music-controller
+
+Android media controller (like the lock-screen player) plus a Pebble watch companion.
+
+- `android/app` – the phone app; `android/testplayer` – fake media sources for the emulator
+- `watch/` – Pebble C app; protocol in `watch/PROTOCOL.md`
+- `scripts/` – `emu-start`, `emu-install`, `emu-shot` (Android emulator, needs /dev/kvm); `pebble-setup`
+
+## Android
+    nix develop
+    emu-start && emu-install && emu-shot shot.png
+
+## Pebble
+    nix develop .#pebble
+    pebble-setup                      # once
+    cd watch && pebble build
+    pebble install --emulator basalt && pebble screenshot --emulator basalt w.png
+
+The phone app reaches the watch through the Pebble phone app (PebbleKit), so a real
+phone + watch (or Pebble phone app on the emulator) is needed to test the link end to end.
