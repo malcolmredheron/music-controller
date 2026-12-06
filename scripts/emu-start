@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Create (if needed) and boot the dev AVD headless, then wait until Android is up.
+# Run inside `nix develop`. Needs /dev/kvm (docker: --device /dev/kvm, rw for this user).
+set -euo pipefail
+[ -w /dev/kvm ] || { echo "error: /dev/kvm missing or not writable; pass it into the container" >&2; exit 1; }
+AVD=${AVD:-dev}
+IMG=$(ls -d "$ANDROID_HOME"/system-images/android-*/google_apis/x86_64 | head -1)
+PKG="system-images;$(echo "${IMG#"$ANDROID_HOME"/system-images/}" | tr / ";")"
+
+if ! avdmanager list avd -c | grep -qx "$AVD"; then
+  echo no | avdmanager create avd -n "$AVD" -k "$PKG" -d pixel_6 --force
+  # Keep it light for software (arm64 TCG) emulation.
+  cat >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini" <<CFG
+hw.ramSize=3072
+hw.cpu.ncore=6
+disk.dataPartition.size=4G
+CFG
+fi
+
+if adb get-state >/dev/null 2>&1; then echo "emulator already running"; exit 0; fi
+
+
+
+nohup emulator -avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot \
+  -gpu swiftshader_indirect \
+  > "$ANDROID_USER_HOME/emulator.log" 2>&1 &
+echo "emulator pid $! (log: $ANDROID_USER_HOME/emulator.log)"
+
+adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 5; done
+echo "booted"

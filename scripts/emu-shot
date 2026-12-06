@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Screenshot the emulator to $1 (default: shot.png).
+adb exec-out screencap -p > "${1:-shot.png}"

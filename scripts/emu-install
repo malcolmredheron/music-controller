@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Build both apks, install, grant notification access, start the fake sources and the app.
+set -euo pipefail
+cd "$(dirname "$0")/../android"
+./gradlew --no-daemon -q assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r testplayer/build/outputs/apk/debug/testplayer-debug.apk
+adb shell cmd notification allow_listener \
+  com.example.musiccontroller/com.example.musiccontroller.MediaListenerService
+adb shell am start -n com.example.testplayer/.LaunchActivity
+sleep 2
+adb shell am start -n com.example.musiccontroller/.MainActivity

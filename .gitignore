@@ -1,0 +1,13 @@
+.direnv/
+.android-home/
+.gradle/
+build/
+local.properties
+node_modules/
+target/
+.venv/
+.caos-data/
+*.apk
+/watch/build/
+/watch/.lock-waf*
+/tmp/

@@ -1,0 +1,146 @@
+package com.example.musiccontroller
+
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Immutable snapshot of one media session, for the UI. */
+data class SessionInfo(
+    val id: String,
+    val packageName: String,
+    val appLabel: String,
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val art: Bitmap?,
+    val isPlaying: Boolean,
+    val positionMs: Long,
+    val durationMs: Long,
+    val canPrev: Boolean,
+    val canNext: Boolean,
+)
+
+data class MediaUiState(
+    val hasAccess: Boolean = false,
+    val sessions: List<SessionInfo> = emptyList(),
+    val volume: Int = 0,
+    val maxVolume: Int = 1,
+)
+
+/** Process-wide holder; both the listener service and the activity use it. */
+object MediaRepository {
+    private val _state = MutableStateFlow(MediaUiState())
+    val state: StateFlow<MediaUiState> = _state
+
+    private var started = false
+    private lateinit var appContext: Context
+    private val controllers = mutableMapOf<String, MediaController>()
+    private val callbacks = mutableMapOf<String, MediaController.Callback>()
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun start(context: Context) {
+        if (started) return
+        started = true
+        appContext = context.applicationContext
+        val msm = appContext.getSystemService(MediaSessionManager::class.java)
+        val listener = ComponentName(appContext, MediaListenerService::class.java)
+        msm.addOnActiveSessionsChangedListener({ attach(it.orEmpty()) }, listener, handler)
+        attach(msm.getActiveSessions(listener))
+        // Volume changes from hardware keys: cheap poll is simplest.
+        handler.post(object : Runnable {
+            override fun run() { publish(); handler.postDelayed(this, 1000) }
+        })
+    }
+
+    private fun attach(list: List<MediaController>) {
+        callbacks.forEach { (id, cb) -> controllers[id]?.unregisterCallback(cb) }
+        callbacks.clear(); controllers.clear()
+        for (c in list) {
+            val id = idOf(c)
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+                override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
+            }
+            c.registerCallback(cb, handler)
+            controllers[id] = c; callbacks[id] = cb
+        }
+        publish()
+    }
+
+    private fun idOf(c: MediaController) = c.packageName + "/" + c.sessionToken.hashCode()
+
+    private fun publish() {
+        val audio = appContext.getSystemService(AudioManager::class.java)
+        val pm = appContext.packageManager
+        val sessions = controllers.map { (id, c) ->
+            val md = c.metadata
+            val ps = c.playbackState
+            val label = runCatching {
+                pm.getApplicationLabel(pm.getApplicationInfo(c.packageName, 0)).toString()
+            }.getOrDefault(c.packageName)
+            val playing = ps?.state == PlaybackState.STATE_PLAYING
+            // Extrapolate position so the UI needn't poll the session.
+            val pos = when {
+                ps == null -> 0L
+                playing -> ps.position + ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong()
+                else -> ps.position
+            }
+            val actions = ps?.actions ?: 0L
+            SessionInfo(
+                id = id,
+                packageName = c.packageName,
+                // Several sessions from one app get told apart by tag.
+                appLabel = if (controllers.values.count { it.packageName == c.packageName } > 1) "$label ${c.tag}" else label,
+                title = md?.getString(MediaMetadata.METADATA_KEY_TITLE),
+                artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                    ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+                album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM),
+                art = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART),
+                isPlaying = playing,
+                positionMs = pos.coerceAtLeast(0),
+                durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
+                canPrev = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
+                canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
+            )
+        }.sortedByDescending { it.isPlaying } // playing sessions first, like the lock screen
+        _state.value = MediaUiState(
+            hasAccess = true,
+            sessions = sessions,
+            volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC),
+            maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+        )
+    }
+
+    // --- Commands -------------------------------------------------------
+
+    private fun tc(id: String) = controllers[id]?.transportControls
+
+    fun play(id: String) = tc(id)?.play()
+    fun pause(id: String) = tc(id)?.pause()
+    fun next(id: String) = tc(id)?.skipToNext()
+    fun prev(id: String) = tc(id)?.skipToPrevious()
+    fun seek(id: String, ms: Long) = tc(id)?.seekTo(ms)
+
+    fun setVolume(level: Int) {
+        appContext.getSystemService(AudioManager::class.java)
+            .setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
+        publish()
+    }
+
+    /** Called by the activity so the UI can show the "grant access" prompt. */
+    fun noAccess(context: Context) {
+        _state.value = MediaUiState(hasAccess = false)
+        if (!::appContext.isInitialized) appContext = context.applicationContext
+    }
+}
