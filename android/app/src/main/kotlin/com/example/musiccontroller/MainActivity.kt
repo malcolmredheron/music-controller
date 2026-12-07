@@ -83,7 +83,7 @@ fun App() {
                     FilterChip(
                         selected = o.id == s.id,
                         onClick = { MediaRepository.select(o.id) },
-                        label = { Text(o.appLabel, maxLines = 1, softWrap = false) },
+                        label = { Text(o.appLabel + " XXX", maxLines = 1, softWrap = false) },
                         leadingIcon = if (o.isPlaying) ({ Icon(Icons.Filled.GraphicEq, null) }) else null,
                     )
                 }
