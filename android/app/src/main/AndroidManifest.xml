@@ -5,6 +5,8 @@
     <queries>
         <!-- Needed to bind to the text-to-speech engine on Android 11+. -->
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <!-- Needed to find other apps' media browser services (to start them from the watch). -->
+        <intent><action android:name="android.media.browse.MediaBrowserService" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /></intent>
     </queries>
 

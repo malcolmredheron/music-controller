@@ -2,15 +2,19 @@ package com.example.musiccontroller
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.service.media.MediaBrowserService
+import android.view.KeyEvent
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +34,8 @@ data class SessionInfo(
     val durationMs: Long,
     val canPrev: Boolean,
     val canNext: Boolean,
+    /** False for a remembered app that currently has no media session (shown after the live ones). */
+    val isLive: Boolean = true,
 )
 
 data class MediaUiState(
@@ -53,6 +59,9 @@ object MediaRepository {
 
     private var selectedId: String? = null
     private var playingIds = emptySet<String>()
+    private var liveIdToPackage = emptyMap<String, String>()
+    /** Packages that have played media, most recent first. Persisted. */
+    private val knownPackages = mutableListOf<String>()
     private var started = false
     private lateinit var appContext: Context
     private val controllers = mutableMapOf<String, MediaController>()
@@ -65,6 +74,8 @@ object MediaRepository {
         PebbleBridge.start(context)
         appContext = context.applicationContext
         initTts()
+        knownPackages += appContext.getSharedPreferences("known_apps", Context.MODE_PRIVATE)
+            .getString("packages", "")!!.split("\n").filter { it.isNotEmpty() }
         val msm = appContext.getSystemService(MediaSessionManager::class.java)
         val listener = ComponentName(appContext, MediaListenerService::class.java)
         msm.addOnActiveSessionsChangedListener({ attach(it.orEmpty()) }, listener, handler)
@@ -95,7 +106,7 @@ object MediaRepository {
     private fun publish() {
         val audio = appContext.getSystemService(AudioManager::class.java)
         val pm = appContext.packageManager
-        val sessions = controllers.map { (id, c) ->
+        val live = controllers.map { (id, c) ->
             val md = c.metadata
             val ps = c.playbackState
             val label = runCatching {
@@ -129,10 +140,33 @@ object MediaRepository {
         }.sortedWith(compareByDescending<SessionInfo> { it.isPlaying }.thenByDescending { it.title != null }) // like the lock screen
         // Follow playback: if something else started playing (via system controls, the app itself,
         // a headset...), show it instead of a stale explicit selection. Silent: no pause, no speech.
-        val nowPlaying = sessions.filter { it.isPlaying }.map { it.id }.toSet()
+        val nowPlaying = live.filter { it.isPlaying }.map { it.id }.toSet()
         val started = nowPlaying - playingIds
         if (started.isNotEmpty() && selectedId !in started) selectedId = started.first()
         playingIds = nowPlaying
+        remember(live.filter { it.id in started }.map { it.packageName })
+
+        // Remembered apps with no live session stay selectable at the end of the list.
+        val liveForPkg = live.groupBy { it.packageName }
+        val inactive = knownPackages.filter { it !in liveForPkg }.mapNotNull { pkg ->
+            val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+                ?: return@mapNotNull null // uninstalled
+            SessionInfo(
+                id = pkg, packageName = pkg, appLabel = label, title = "Not running",
+                artist = "Press play to start", album = null, art = null, isPlaying = false,
+                positionMs = 0, durationMs = 0, canPrev = false, canNext = false, isLive = false,
+            )
+        }
+        val sessions = live + inactive
+
+        // Keep the selection on the same *app* when its session appears or disappears.
+        val sel = selectedId
+        if (sel != null && sessions.none { it.id == sel }) {
+            val pkg = liveIdToPackage[sel] ?: sel
+            selectedId = liveForPkg[pkg]?.first()?.id ?: pkg.takeIf { p -> inactive.any { it.id == p } }
+        }
+        liveIdToPackage = live.associate { it.id to it.packageName }
+
         _state.value = MediaUiState(
             hasAccess = true,
             sessions = sessions,
@@ -165,7 +199,8 @@ object MediaRepository {
 
     /** Cycles in a fixed order (not the playing-first display order, which changes as we pause things). */
     fun cycleSource() {
-        val l = _state.value.sessions.sortedBy { it.id }
+        val all = _state.value.sessions
+        val l = all.filter { it.isLive }.sortedBy { it.id } + all.filter { !it.isLive }
         if (l.isEmpty()) return
         val i = l.indexOfFirst { it.id == _state.value.selectedId }
         select(l[(i + 1) % l.size].id)
@@ -191,7 +226,51 @@ object MediaRepository {
 
     private fun tc(id: String) = controllers[id]?.transportControls
 
-    fun play(id: String) = tc(id)?.play()
+    fun play(id: String) {
+        val t = tc(id)
+        if (t != null) t.play() else wake(id.substringBefore('/'))
+    }
+
+    /**
+     * Start an app that has no media session. Preferred: connect to its MediaBrowserService and send
+     * play() as a controller (Android lets the app start foreground playback for that, as for assistants).
+     * Fallback: a media-button PLAY broadcast, for apps without a browser service.
+     */
+    private fun wake(pkg: String) {
+        val svc = appContext.packageManager.queryIntentServices(
+            Intent(MediaBrowserService.SERVICE_INTERFACE).setPackage(pkg), 0
+        ).firstOrNull()?.serviceInfo
+        if (svc == null) { sendPlayKey(pkg); return }
+        lateinit var browser: MediaBrowser
+        browser = MediaBrowser(appContext, ComponentName(svc.packageName, svc.name),
+            object : MediaBrowser.ConnectionCallback() {
+                override fun onConnected() {
+                    MediaController(appContext, browser.sessionToken).transportControls.play()
+                    handler.postDelayed({ browser.disconnect() }, 5000)
+                }
+                override fun onConnectionFailed() = sendPlayKey(pkg)
+            }, null)
+        browser.connect()
+    }
+
+    /** Fallback wake-up: a media-button PLAY is how headsets start playback. */
+    private fun sendPlayKey(pkg: String) {
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            appContext.sendBroadcast(
+                Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg)
+                    .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES) // also reaches force-stopped apps
+                    .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY))
+            )
+        }
+    }
+
+    private fun remember(packages: List<String>) {
+        if (packages.isEmpty()) return
+        packages.forEach { knownPackages.remove(it); knownPackages.add(0, it) }
+        while (knownPackages.size > 10) knownPackages.removeAt(knownPackages.lastIndex)
+        appContext.getSharedPreferences("known_apps", Context.MODE_PRIVATE).edit()
+            .putString("packages", knownPackages.joinToString("\n")).apply()
+    }
     fun pause(id: String) = tc(id)?.pause()
     fun next(id: String) = tc(id)?.skipToNext()
     fun prev(id: String) = tc(id)?.skipToPrevious()
