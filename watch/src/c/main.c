@@ -14,6 +14,11 @@ static char s_time_buf[12];
 static char s_source_buf[STR_LEN], s_title_buf[STR_LEN], s_artist_buf[STR_LEN];
 static bool s_playing;
 static int s_volume_pct = -1;
+static Layer *s_icons;
+// Which button's long-press (volume) is currently held, if any.
+static ButtonId s_held = BUTTON_ID_BACK;  // BACK = none
+
+#define ICON_W 18
 
 static void send_cmd(uint8_t cmd) {
   DictionaryIterator *out;
@@ -56,21 +61,71 @@ static void inbox_received(DictionaryIterator *it, void *ctx) {
   if ((t = dict_find(it, MESSAGE_KEY_PLAYING))) s_playing = t->value->uint8 != 0;
   if ((t = dict_find(it, MESSAGE_KEY_VOLUME))) s_volume_pct = t->value->uint8;
   refresh_status();
+  if (s_icons) layer_mark_dirty(s_icons);
+}
+
+// Draw a filled triangle pointing right (dir=1) or left (dir=-1), centred on (cx, cy).
+static void tri(GContext *g, int cx, int cy, int dir, int h) {
+  GPoint pts[3] = { {cx - dir * h / 2, cy - h}, {cx - dir * h / 2, cy + h}, {cx + dir * h / 2, cy} };
+  GPathInfo info = { .num_points = 3, .points = pts };
+  GPath *p = gpath_create(&info);
+  gpath_draw_filled(g, p);
+  gpath_destroy(p);
+}
+
+static void icons_update(Layer *l, GContext *g) {
+  GRect b = layer_get_bounds(l);
+  int cx = b.size.w / 2;
+  int ys[3] = { b.size.h * 18 / 100, b.size.h / 2, b.size.h * 82 / 100 };
+  graphics_context_set_fill_color(g, GColorWhite);
+
+  // Top button (UP): previous, or louder while held.
+  if (s_held == BUTTON_ID_UP) {
+    graphics_fill_rect(g, GRect(cx - 6, ys[0] - 1, 12, 3), 0, GCornerNone);
+    graphics_fill_rect(g, GRect(cx - 1, ys[0] - 6, 3, 12), 0, GCornerNone);
+  } else {
+    graphics_fill_rect(g, GRect(cx - 6, ys[0] - 6, 2, 12), 0, GCornerNone);
+    tri(g, cx + 1, ys[0], -1, 6);
+  }
+  // Middle (SELECT): play/pause, showing the action a press performs.
+  if (s_playing) {
+    graphics_fill_rect(g, GRect(cx - 5, ys[1] - 6, 4, 12), 0, GCornerNone);
+    graphics_fill_rect(g, GRect(cx + 1, ys[1] - 6, 4, 12), 0, GCornerNone);
+  } else {
+    tri(g, cx, ys[1], 1, 12);
+  }
+  // Bottom button (DOWN): next, or quieter while held.
+  if (s_held == BUTTON_ID_DOWN) {
+    graphics_fill_rect(g, GRect(cx - 6, ys[2] - 1, 12, 3), 0, GCornerNone);
+  } else {
+    tri(g, cx - 1, ys[2], 1, 6);
+    graphics_fill_rect(g, GRect(cx + 4, ys[2] - 6, 2, 12), 0, GCornerNone);
+  }
+}
+
+static void hold_down(ButtonId id, uint8_t cmd) {
+  s_held = id;
+  if (s_icons) layer_mark_dirty(s_icons);
+  send_cmd(cmd);
+}
+static void hold_release(ClickRecognizerRef r, void *c) {
+  s_held = BUTTON_ID_BACK;
+  if (s_icons) layer_mark_dirty(s_icons);
 }
 
 static void on_play(ClickRecognizerRef r, void *c) { send_cmd(CMD_PLAY_PAUSE); }
 static void on_next(ClickRecognizerRef r, void *c) { send_cmd(CMD_NEXT); }
 static void on_prev(ClickRecognizerRef r, void *c) { send_cmd(CMD_PREV); }
-static void on_vol_up(ClickRecognizerRef r, void *c) { send_cmd(CMD_VOL_UP); }
-static void on_vol_down(ClickRecognizerRef r, void *c) { send_cmd(CMD_VOL_DOWN); }
+static void on_vol_up(ClickRecognizerRef r, void *c) { hold_down(BUTTON_ID_UP, CMD_VOL_UP); }
+static void on_vol_down(ClickRecognizerRef r, void *c) { hold_down(BUTTON_ID_DOWN, CMD_VOL_DOWN); }
 static void on_source(ClickRecognizerRef r, void *c) { send_cmd(CMD_NEXT_SOURCE); }
 
 static void click_config(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_SELECT, on_play);
-  window_single_click_subscribe(BUTTON_ID_UP, on_next);
-  window_single_click_subscribe(BUTTON_ID_DOWN, on_prev);
-  window_long_click_subscribe(BUTTON_ID_UP, 500, on_vol_up, NULL);
-  window_long_click_subscribe(BUTTON_ID_DOWN, 500, on_vol_down, NULL);
+  window_single_click_subscribe(BUTTON_ID_UP, on_prev);
+  window_single_click_subscribe(BUTTON_ID_DOWN, on_next);
+  window_long_click_subscribe(BUTTON_ID_UP, 500, on_vol_up, hold_release);
+  window_long_click_subscribe(BUTTON_ID_DOWN, 500, on_vol_down, hold_release);
   window_long_click_subscribe(BUTTON_ID_SELECT, 500, on_source, NULL);
 }
 
@@ -87,7 +142,7 @@ static TextLayer *make_text(Layer *parent, GRect r, const char *font, GTextAlign
 static void window_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   GRect b = layer_get_bounds(root);
-  int m = PBL_IF_ROUND_ELSE(24, 6), width = b.size.w - 2 * m;
+  int m = PBL_IF_ROUND_ELSE(24, 6), width = b.size.w - 2 * m - PBL_IF_ROUND_ELSE(0, ICON_W);
   GTextAlignment al = PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft);
   window_set_background_color(w, GColorBlack);
 
@@ -96,6 +151,9 @@ static void window_load(Window *w) {
   s_artist = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(84, 82), width, 22), FONT_KEY_GOTHIC_18, al);
   s_time = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(108, 104), width, 40), FONT_KEY_LECO_32_BOLD_NUMBERS, al);
   s_status = make_text(root, GRect(m, b.size.h - PBL_IF_ROUND_ELSE(34, 22), width, 20), FONT_KEY_GOTHIC_14, al);
+  s_icons = layer_create(GRect(b.size.w - ICON_W - PBL_IF_ROUND_ELSE(6, 2), 0, ICON_W, b.size.h));
+  layer_set_update_proc(s_icons, icons_update);
+  layer_add_child(root, s_icons);
   text_layer_set_text(s_source, "Music");
   time_t now = time(NULL);
   show_clock(localtime(&now));
@@ -103,6 +161,7 @@ static void window_load(Window *w) {
 }
 
 static void window_unload(Window *w) {
+  layer_destroy(s_icons); s_icons = NULL;
   text_layer_destroy(s_source); text_layer_destroy(s_title);
   text_layer_destroy(s_artist); text_layer_destroy(s_status); text_layer_destroy(s_time);
 }
