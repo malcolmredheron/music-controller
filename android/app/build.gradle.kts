@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+
+// Stamp the git commit into versionName so `dumpsys package` shows exactly which build is installed.
+fun git(vararg args: String): String = try {
+    providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
+} catch (e: Exception) { "" }
+val gitVersion = git("rev-parse", "--short", "HEAD").ifEmpty { "nogit" } +
+    (if (git("status", "--porcelain").isNotEmpty()) "+dirty" else "")
+
 android {
     namespace = "com.example.musiccontroller"
     compileSdk = 35
@@ -13,7 +21,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1"
+        versionName = "0.1-$gitVersion"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
