@@ -49,6 +49,8 @@ object PebbleBridge {
         // PebbleKit 4.0.1's registerReceivedDataHandler omits the RECEIVER_EXPORTED flag that
         // Android 14+ requires (it crashes), so register the same broadcast ourselves.
         app.registerReceiver(object : BroadcastReceiver() {
+            // Typed getSerializableExtra needs API 33; minSdk is 29.
+            @Suppress("DEPRECATION")
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.getSerializableExtra(Constants.APP_UUID) != APP_UUID) return
                 PebbleKit.sendAckToPebble(c, intent.getIntExtra(Constants.TRANSACTION_ID, -1))
@@ -63,7 +65,6 @@ object PebbleBridge {
     }
 
     private fun handle(c: Context, cmd: Int) {
-        android.util.Log.i("MediaRepo", "watch command $cmd")
         when (cmd) {
             CMD_REFRESH -> { lastSent = null; push(c, MediaRepository.state.value) }
             CMD_PLAY_PAUSE -> MediaRepository.selected()?.let {

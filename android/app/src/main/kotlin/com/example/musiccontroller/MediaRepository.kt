@@ -8,7 +8,6 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.util.Log
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -43,7 +42,12 @@ data class MediaUiState(
 
 /** Process-wide holder; both the listener service and the activity use it. */
 object MediaRepository {
-    private const val TAG = "MediaRepo"
+    /** Playback states that count as "making sound" when deciding what to pause on a switch. */
+    private val ACTIVE_STATES = setOf(
+        PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
+        PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
+    )
+
     private val _state = MutableStateFlow(MediaUiState())
     val state: StateFlow<MediaUiState> = _state
 
@@ -143,14 +147,8 @@ object MediaRepository {
      * isn't necessarily the selected one.)
      */
     fun select(id: String) {
-        if (selected()?.id == id) { Log.i(TAG, "select($id): already selected, ignoring"); return }
-        val active = setOf(
-            PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
-            PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
-        )
-        Log.i(TAG, "switch to $id; sessions=" + controllers.map { (cid, c) -> "$cid:${c.playbackState?.state}" })
-        controllers.filter { (cid, c) -> cid != id && c.playbackState?.state in active }.forEach { (cid, c) ->
-            Log.i(TAG, "pausing $cid")
+        if (selected()?.id == id) return
+        controllers.filter { (cid, c) -> cid != id && c.playbackState?.state in ACTIVE_STATES }.values.forEach { c ->
             c.transportControls.pause()
         }
         selectedId = id
@@ -161,7 +159,6 @@ object MediaRepository {
     /** Cycles in a fixed order (not the playing-first display order, which changes as we pause things). */
     fun cycleSource() {
         val l = _state.value.sessions.sortedBy { it.id }
-        Log.i(TAG, "cycleSource: ${l.size} sessions, selected=${_state.value.selectedId}")
         if (l.isEmpty()) return
         val i = l.indexOfFirst { it.id == _state.value.selectedId }
         select(l[(i + 1) % l.size].id)
@@ -173,15 +170,13 @@ object MediaRepository {
     private fun initTts() {
         tts = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            Log.i(TAG, "tts init status=$status (0=ok) engine=${tts?.defaultEngine}")
             if (ttsReady) tts?.language = Locale.getDefault()
         }
     }
 
     // QUEUE_FLUSH: when cycling quickly, each new name cuts off the previous one.
     private fun speak(text: String) {
-        val r = if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "source") else null
-        Log.i(TAG, "speak \"$text\" ready=$ttsReady result=$r (0=ok)")
+        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "source")
     }
     fun adjustVolume(delta: Int) {
         val u = _state.value; setVolume((u.volume + delta).coerceIn(0, u.maxVolume))
