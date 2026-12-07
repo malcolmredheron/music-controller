@@ -11,6 +11,8 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -55,6 +57,7 @@ object MediaRepository {
         started = true
         PebbleBridge.start(context)
         appContext = context.applicationContext
+        initTts()
         val msm = appContext.getSystemService(MediaSessionManager::class.java)
         val listener = ComponentName(appContext, MediaListenerService::class.java)
         msm.addOnActiveSessionsChangedListener({ attach(it.orEmpty()) }, listener, handler)
@@ -130,11 +133,41 @@ object MediaRepository {
     // --- Commands -------------------------------------------------------
 
     fun selected(): SessionInfo? = _state.value.let { u -> u.sessions.firstOrNull { it.id == u.selectedId } }
-    fun select(id: String) { selectedId = id; publish() }
+
+    /**
+     * Switch source: pause the one we're leaving if it's playing, then say the new app's name.
+     * Nothing starts playing on the new source; the user does that.
+     */
+    fun select(id: String) {
+        val prev = selected()
+        if (prev != null && prev.id == id) return
+        if (prev?.isPlaying == true) pause(prev.id)
+        selectedId = id
+        publish()
+        selected()?.let { speak(it.appLabel) }
+    }
+
+    /** Cycles in a fixed order (not the playing-first display order, which changes as we pause things). */
     fun cycleSource() {
-        val l = _state.value.sessions; if (l.isEmpty()) return
+        val l = _state.value.sessions.sortedBy { it.id }
+        if (l.isEmpty()) return
         val i = l.indexOfFirst { it.id == _state.value.selectedId }
         select(l[(i + 1) % l.size].id)
+    }
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+
+    private fun initTts() {
+        tts = TextToSpeech(appContext) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) tts?.language = Locale.getDefault()
+        }
+    }
+
+    // QUEUE_FLUSH: when cycling quickly, each new name cuts off the previous one.
+    private fun speak(text: String) {
+        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "source")
     }
     fun adjustVolume(delta: Int) {
         val u = _state.value; setVolume((u.volume + delta).coerceIn(0, u.maxVolume))

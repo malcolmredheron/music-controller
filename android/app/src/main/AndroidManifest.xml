@@ -3,6 +3,8 @@
 
     <!-- Lets us see other apps' media sessions once notification access is granted. -->
     <queries>
+        <!-- Needed to bind to the text-to-speech engine on Android 11+. -->
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /></intent>
     </queries>
 
