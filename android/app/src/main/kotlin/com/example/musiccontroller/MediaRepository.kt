@@ -8,6 +8,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.util.Log
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -42,6 +43,7 @@ data class MediaUiState(
 
 /** Process-wide holder; both the listener service and the activity use it. */
 object MediaRepository {
+    private const val TAG = "MediaRepo"
     private val _state = MutableStateFlow(MediaUiState())
     val state: StateFlow<MediaUiState> = _state
 
@@ -135,13 +137,22 @@ object MediaRepository {
     fun selected(): SessionInfo? = _state.value.let { u -> u.sessions.firstOrNull { it.id == u.selectedId } }
 
     /**
-     * Switch source: pause the one we're leaving if it's playing, then say the new app's name.
+     * Switch source: pause everything else that is active, then say the new app's name.
      * Nothing starts playing on the new source; the user does that.
+     * (Pauses all other active sessions, not just the previously selected one: the playing app
+     * isn't necessarily the selected one.)
      */
     fun select(id: String) {
-        val prev = selected()
-        if (prev != null && prev.id == id) return
-        if (prev?.isPlaying == true) pause(prev.id)
+        if (selected()?.id == id) return
+        val active = setOf(
+            PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
+            PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
+        )
+        Log.i(TAG, "switch to $id; sessions=" + controllers.map { (cid, c) -> "$cid:${c.playbackState?.state}" })
+        controllers.filter { (cid, c) -> cid != id && c.playbackState?.state in active }.forEach { (cid, c) ->
+            Log.i(TAG, "pausing $cid")
+            c.transportControls.pause()
+        }
         selectedId = id
         publish()
         selected()?.let { speak(it.appLabel) }
@@ -161,13 +172,15 @@ object MediaRepository {
     private fun initTts() {
         tts = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
+            Log.i(TAG, "tts init status=$status (0=ok) engine=${tts?.defaultEngine}")
             if (ttsReady) tts?.language = Locale.getDefault()
         }
     }
 
     // QUEUE_FLUSH: when cycling quickly, each new name cuts off the previous one.
     private fun speak(text: String) {
-        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "source")
+        val r = if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "source") else null
+        Log.i(TAG, "speak \"$text\" ready=$ttsReady result=$r (0=ok)")
     }
     fun adjustVolume(delta: Int) {
         val u = _state.value; setVolume((u.volume + delta).coerceIn(0, u.maxVolume))
