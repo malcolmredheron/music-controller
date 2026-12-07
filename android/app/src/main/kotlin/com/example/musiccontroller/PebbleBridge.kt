@@ -63,6 +63,7 @@ object PebbleBridge {
     }
 
     private fun handle(c: Context, cmd: Int) {
+        android.util.Log.i("MediaRepo", "watch command $cmd")
         when (cmd) {
             CMD_REFRESH -> { lastSent = null; push(c, MediaRepository.state.value) }
             CMD_PLAY_PAUSE -> MediaRepository.selected()?.let {

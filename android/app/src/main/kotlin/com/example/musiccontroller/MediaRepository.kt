@@ -143,7 +143,7 @@ object MediaRepository {
      * isn't necessarily the selected one.)
      */
     fun select(id: String) {
-        if (selected()?.id == id) return
+        if (selected()?.id == id) { Log.i(TAG, "select($id): already selected, ignoring"); return }
         val active = setOf(
             PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
             PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
@@ -161,6 +161,7 @@ object MediaRepository {
     /** Cycles in a fixed order (not the playing-first display order, which changes as we pause things). */
     fun cycleSource() {
         val l = _state.value.sessions.sortedBy { it.id }
+        Log.i(TAG, "cycleSource: ${l.size} sessions, selected=${_state.value.selectedId}")
         if (l.isEmpty()) return
         val i = l.indexOfFirst { it.id == _state.value.selectedId }
         select(l[(i + 1) % l.size].id)
