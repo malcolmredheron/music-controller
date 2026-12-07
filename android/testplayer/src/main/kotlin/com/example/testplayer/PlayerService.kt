@@ -28,6 +28,16 @@ class PlayerService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
+    /** For testing from adb: am startservice -n com.example.testplayer/.PlayerService --es tag A --es cmd play */
+    override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
+        val f = fakes.firstOrNull { it.session.controller.tag == "TestPlayer-" + i?.getStringExtra("tag") }
+        when (i?.getStringExtra("cmd")) {
+            "play" -> f?.session?.controller?.transportControls?.play()
+            "pause" -> f?.session?.controller?.transportControls?.pause()
+        }
+        return START_STICKY
+    }
+
     override fun onCreate() {
         fakes += make("A", listOf("Song One" to "Artist A", "Song Two" to "Artist A", "Song Three" to "Artist A"))
         fakes += make("B", listOf("Podcast Ep 1" to "Host B", "Podcast Ep 2" to "Host B"))

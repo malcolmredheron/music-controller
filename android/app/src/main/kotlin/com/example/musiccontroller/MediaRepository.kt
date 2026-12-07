@@ -52,6 +52,7 @@ object MediaRepository {
     val state: StateFlow<MediaUiState> = _state
 
     private var selectedId: String? = null
+    private var playingIds = emptySet<String>()
     private var started = false
     private lateinit var appContext: Context
     private val controllers = mutableMapOf<String, MediaController>()
@@ -126,6 +127,12 @@ object MediaRepository {
                 canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             )
         }.sortedWith(compareByDescending<SessionInfo> { it.isPlaying }.thenByDescending { it.title != null }) // like the lock screen
+        // Follow playback: if something else started playing (via system controls, the app itself,
+        // a headset...), show it instead of a stale explicit selection. Silent: no pause, no speech.
+        val nowPlaying = sessions.filter { it.isPlaying }.map { it.id }.toSet()
+        val started = nowPlaying - playingIds
+        if (started.isNotEmpty() && selectedId !in started) selectedId = started.first()
+        playingIds = nowPlaying
         _state.value = MediaUiState(
             hasAccess = true,
             sessions = sessions,
