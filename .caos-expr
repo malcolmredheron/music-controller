@@ -9,4 +9,5 @@
 # The jobs live under caos/ (see caos/README.md); the build rules they use come
 # from softmax-universe/caos-android. Nothing here builds anything: a job runs
 # only when its path is evaluated, e.g. eval-path caos/android-app.
-run --base:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core/deep-deps --in:@=.
+T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core
+run --base:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core/deep-deps --in=$T
