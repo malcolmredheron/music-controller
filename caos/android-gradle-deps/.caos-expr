@@ -1,0 +1,14 @@
+# Job 2: Gradle's dependencies (the wrapper distribution and every library and
+# plugin), downloaded from the build scripts and manifests alone. Re-runs only
+# when one of those (or the toolchain) changes. See deps.sh.
+#
+# The project tree is assembled here from DEPS, so the job's key is only these
+# files.
+APPMAIN=graft --AndroidManifest.xml:@=DEEP-DEPS/app.AndroidManifest.xml
+APPSRC=graft --main=$APPMAIN
+APP=graft --build.gradle.kts:@=DEEP-DEPS/app.gradle.kts --src=$APPSRC
+TPMAIN=graft --AndroidManifest.xml:@=DEEP-DEPS/testplayer.AndroidManifest.xml
+TPSRC=graft --main=$TPMAIN
+TP=graft --build.gradle.kts:@=DEEP-DEPS/testplayer.gradle.kts --src=$TPSRC
+PROJECT=graft --settings.gradle.kts:@=DEEP-DEPS/settings.gradle.kts --build.gradle.kts:@=DEEP-DEPS/build.gradle.kts --gradle.properties:@=DEEP-DEPS/gradle.properties --gradlew:@=DEEP-DEPS/gradlew --gradle:@=DEEP-DEPS/gradle --app=$APP --testplayer=$TP
+run --base:@=DEEP-DEPS/toolchain --worker1:@=deps.sh --project=$PROJECT
