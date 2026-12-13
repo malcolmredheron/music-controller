@@ -2,8 +2,9 @@
 #
 # It runs caos' deep-deps over the tree, so any directory may carry a `DEPS`
 # file naming files elsewhere in the repo (`<path> <name>`, relative to that
-# directory) and find them mounted at `DEEP-DEPS/<name>`. deep-deps comes from
-# one pinned caos commit.
+# directory) and find them mounted at `DEEP-DEPS/<name>`. caos' core is mounted
+# at `caos-core/` (only in the EVALUATED tree), as caos-apple and caos-android
+# do, from one pinned caos commit, written twice: move both together.
 #
 # The jobs live under caos/ (see caos/README.md); the build rules they use come
 # from softmax-universe/caos-android. Nothing here builds anything: a job runs
