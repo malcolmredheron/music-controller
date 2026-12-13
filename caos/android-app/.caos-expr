@@ -1,0 +1,5 @@
+# Job 3a: app-debug.apk. Re-runs when android/app, the root Gradle files, the
+# testplayer's build script, the dependency cache or the toolchain changes.
+TP=graft --build.gradle.kts:@=DEEP-DEPS/testplayer.gradle.kts
+PROJECT=graft --settings.gradle.kts:@=DEEP-DEPS/settings.gradle.kts --build.gradle.kts:@=DEEP-DEPS/build.gradle.kts --gradle.properties:@=DEEP-DEPS/gradle.properties --gradlew:@=DEEP-DEPS/gradlew --gradle:@=DEEP-DEPS/gradle --app:@=DEEP-DEPS/app --testplayer=$TP
+run --base:@=DEEP-DEPS/toolchain --worker1:@=DEEP-DEPS/assemble.sh --project=$PROJECT --gradle-deps:@=DEEP-DEPS/gradle-deps --module=app
