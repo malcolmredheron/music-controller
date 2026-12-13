@@ -19,6 +19,7 @@ static Layer *s_icons;
 static ButtonId s_held = BUTTON_ID_BACK;  // BACK = none
 
 #define ICON_W 18
+#define LONG_PRESS_MS 800  // hold time for volume and switch-source
 
 static void send_cmd(uint8_t cmd) {
   DictionaryIterator *out;
@@ -115,13 +116,17 @@ static void icons_update(Layer *l, GContext *g) {
   }
 }
 
+// Brief tick confirming that a long-press registered (much shorter than vibes_short_pulse).
+static void buzz(void) {
+  static const uint32_t seg[] = { 40 };
+  vibes_enqueue_custom_pattern((VibePattern){ .durations = seg, .num_segments = 1 });
+}
+
 static void hold_down(ButtonId id, uint8_t cmd) {
   s_held = id;
   if (s_icons) layer_mark_dirty(s_icons);
   send_cmd(cmd);
-  // Brief tick to confirm the volume step (much shorter than vibes_short_pulse).
-  static const uint32_t seg[] = { 40 };
-  vibes_enqueue_custom_pattern((VibePattern){ .durations = seg, .num_segments = 1 });
+  buzz();
 }
 static void hold_release(ClickRecognizerRef r, void *c) {
   s_held = BUTTON_ID_BACK;
@@ -133,15 +138,15 @@ static void on_next(ClickRecognizerRef r, void *c) { send_cmd(CMD_NEXT); }
 static void on_prev(ClickRecognizerRef r, void *c) { send_cmd(CMD_PREV); }
 static void on_vol_up(ClickRecognizerRef r, void *c) { hold_down(BUTTON_ID_UP, CMD_VOL_UP); }
 static void on_vol_down(ClickRecognizerRef r, void *c) { hold_down(BUTTON_ID_DOWN, CMD_VOL_DOWN); }
-static void on_source(ClickRecognizerRef r, void *c) { send_cmd(CMD_NEXT_SOURCE); }
+static void on_source(ClickRecognizerRef r, void *c) { send_cmd(CMD_NEXT_SOURCE); buzz(); }
 
 static void click_config(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_SELECT, on_play);
   window_single_click_subscribe(BUTTON_ID_UP, on_prev);
   window_single_click_subscribe(BUTTON_ID_DOWN, on_next);
-  window_long_click_subscribe(BUTTON_ID_UP, 500, on_vol_up, hold_release);
-  window_long_click_subscribe(BUTTON_ID_DOWN, 500, on_vol_down, hold_release);
-  window_long_click_subscribe(BUTTON_ID_SELECT, 500, on_source, NULL);
+  window_long_click_subscribe(BUTTON_ID_UP, LONG_PRESS_MS, on_vol_up, hold_release);
+  window_long_click_subscribe(BUTTON_ID_DOWN, LONG_PRESS_MS, on_vol_down, hold_release);
+  window_long_click_subscribe(BUTTON_ID_SELECT, LONG_PRESS_MS, on_source, NULL);
 }
 
 static TextLayer *make_text(Layer *parent, GRect r, const char *font, GTextAlignment a) {
