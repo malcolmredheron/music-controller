@@ -73,6 +73,19 @@ static void tri(GContext *g, int cx, int cy, int dir, int h) {
   gpath_destroy(p);
 }
 
+// Draw a speaker with a plus or minus to its right, centred on (cx, cy). 17 px wide.
+static void speaker(GContext *g, int cx, int cy, bool plus) {
+  int x = cx - 8;
+  graphics_fill_rect(g, GRect(x, cy - 2, 3, 5), 0, GCornerNone);  // magnet
+  GPoint pts[4] = { {x + 3, cy - 2}, {x + 8, cy - 7}, {x + 8, cy + 7}, {x + 3, cy + 2} };
+  GPathInfo info = { .num_points = 4, .points = pts };
+  GPath *p = gpath_create(&info);
+  gpath_draw_filled(g, p);  // cone
+  gpath_destroy(p);
+  graphics_fill_rect(g, GRect(x + 11, cy - 1, 6, 2), 0, GCornerNone);
+  if (plus) graphics_fill_rect(g, GRect(x + 13, cy - 3, 2, 6), 0, GCornerNone);
+}
+
 static void icons_update(Layer *l, GContext *g) {
   GRect b = layer_get_bounds(l);
   int cx = b.size.w / 2;
@@ -81,8 +94,7 @@ static void icons_update(Layer *l, GContext *g) {
 
   // Top button (UP): previous, or louder while held.
   if (s_held == BUTTON_ID_UP) {
-    graphics_fill_rect(g, GRect(cx - 6, ys[0] - 1, 12, 3), 0, GCornerNone);
-    graphics_fill_rect(g, GRect(cx - 1, ys[0] - 6, 3, 12), 0, GCornerNone);
+    speaker(g, cx, ys[0], true);
   } else {
     graphics_fill_rect(g, GRect(cx - 6, ys[0] - 6, 2, 12), 0, GCornerNone);
     tri(g, cx + 1, ys[0], -1, 6);
@@ -96,7 +108,7 @@ static void icons_update(Layer *l, GContext *g) {
   }
   // Bottom button (DOWN): next, or quieter while held.
   if (s_held == BUTTON_ID_DOWN) {
-    graphics_fill_rect(g, GRect(cx - 6, ys[2] - 1, 12, 3), 0, GCornerNone);
+    speaker(g, cx, ys[2], false);
   } else {
     tri(g, cx - 1, ys[2], 1, 6);
     graphics_fill_rect(g, GRect(cx + 4, ys[2] - 6, 2, 12), 0, GCornerNone);
@@ -107,6 +119,9 @@ static void hold_down(ButtonId id, uint8_t cmd) {
   s_held = id;
   if (s_icons) layer_mark_dirty(s_icons);
   send_cmd(cmd);
+  // Brief tick to confirm the volume step (much shorter than vibes_short_pulse).
+  static const uint32_t seg[] = { 40 };
+  vibes_enqueue_custom_pattern((VibePattern){ .durations = seg, .num_segments = 1 });
 }
 static void hold_release(ClickRecognizerRef r, void *c) {
   s_held = BUTTON_ID_BACK;

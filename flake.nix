@@ -71,10 +71,14 @@
           shellHook = ''
             # waf must use the SDK arm toolchain; inherited compiler vars break it.
             unset CC CXX CPP LD AR NM RANLIB STRIP OBJCOPY OBJDUMP CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
+            # pebble-tool runs on the Nix python, not one uv downloads (those need nix-ld).
+            export UV_PYTHON="${pkgs.python313}/bin/python3.13"
+            export UV_PYTHON_DOWNLOADS=never
             export UV_TOOL_DIR="$PWD/.pebble-home/tool"
             export UV_TOOL_BIN_DIR="$PWD/.pebble-home/bin"
             export PATH="$UV_TOOL_BIN_DIR:$PWD/scripts:$PATH"
-            [ -x "$UV_TOOL_BIN_DIR/pebble" ] || echo "run: pebble-setup   (installs pebble-tool and the SDK)"
+            # -x follows the venv's python symlink, so this also catches a vanished interpreter.
+            [ -x "$UV_TOOL_DIR/pebble-tool/bin/python" ] || echo "run: pebble-setup   (installs pebble-tool and the SDK)"
           '';
         };
       });

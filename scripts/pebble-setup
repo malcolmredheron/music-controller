@@ -3,5 +3,6 @@
 # Run inside `nix develop .#pebble`. Installing the SDK means accepting Pebble's terms of use:
 # https://developer.repebble.com/legal/terms-of-use/index.html
 set -euo pipefail
-uv tool install --python 3.13 pebble-tool
+# Uses the Nix python from the dev shell ($UV_PYTHON); --reinstall repairs a stale venv.
+uv tool install --reinstall pebble-tool
 pebble sdk install latest
