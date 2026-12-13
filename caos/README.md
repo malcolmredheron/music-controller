@@ -28,7 +28,7 @@ From a caos session with this repo at `sources/music-controller/<layer>`:
 
     eval-path sources/music-controller/<layer>/caos/android-app
 
-returns the hash of a tree holding `app-debug.apk` and `build.log`; read them
+returns the hash of a tree holding `app-debug.apk`, `build.log` and `timings.txt`; read them
 with caos' `ls`/`read` and `root=<hash>`. Same for `caos/android-testplayer`.
 
 ## How it fits together
