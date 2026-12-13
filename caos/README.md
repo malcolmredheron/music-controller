@@ -36,16 +36,32 @@ returns the hash of a tree holding `app-debug.apk`, `build.log` and
 
 `android-app` is signed with a fresh debug key each time, so it does not
 install over an earlier install. `android-app-signed` re-signs it with the
-app's own key, using caos-android's `rules/sign`. The key is a caos secret in
-your store, bound to `com.example.musiccontroller` and granted to that rule
-only; nothing in this repo holds it. caos-android's README, "Signing", says
-how to write and grant it. For the debug key your local builds already use,
-the keystore is `.android-home/debug.keystore` (the dev shell's
-`ANDROID_USER_HOME`), so a signed caos build installs over a local one.
+app's own key. It is a curry of caos-android's `rules/sign` with `apk` bound
+to `android-app`'s output, and it is what you GRANT the key to: its evaluated
+tree holds the `android/` source, so a grant approves exactly the versions
+you name. Run it as a tool, with no arguments:
 
-Without the grant, `android-app-signed` fails with "no key" (no key granted
-at all) or "no key is bound to com.example.musiccontroller" (keys for other
-apps only). After moving `caos/` to a caos-android commit
-where `rules/sign`, its image or its caos pin changed, push the grant again.
+    run sources/music-controller/<layer>/caos/android-app-signed
+
+The key is a caos secret in your store, bound to
+`com.example.musiccontroller`; nothing in this repo holds it. For the debug
+key your local builds already use, the keystore is
+`.android-home/debug.keystore` (the dev shell's `ANDROID_USER_HOME`), so a
+signed caos build installs over a local one. caos-android's README,
+"Signing", says how to write the key file. The secret's readers say which
+versions may sign:
+
+```text
+# <secrets-dir>/android-key-music-controller
+value:@=<path to the key file, relative to this one>
+# The newest 20 commits of a branch (push again after it moves):
+reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/android-app-signed
+# Or whatever is in one caos session, as an agent edits it:
+reader:@=sources/music-controller/<layer>/caos/android-app-signed session=<session id>
+```
+
+Without a grant that covers the version you run, it fails with "no key".
+Moving `caos/` to another caos-android commit changes the curry directory,
+so a branch grant needs a push for the commits that do it.
 
 The Android emulator (`scripts/emu-*`) needs `/dev/kvm` and stays local.
