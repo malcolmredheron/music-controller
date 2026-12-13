@@ -14,6 +14,14 @@ inputs, so a job re-runs only when something it reads changes.
 The assemble jobs build with `--offline`, so the only job that downloads is
 `android-gradle-deps`, and editing Kotlin never re-runs it.
 
+The deps job also does all the work that depends only on the build scripts and
+the libraries (by building a placeholder app) and keeps Gradle's caches of it,
+so an app build compiles only your code: about 18 s of Gradle plus about 17 s
+to fetch the 1.5 GB cache, against 86 s of Gradle before. Each APK job writes
+`timings.txt` with the seconds per phase. Gradle reuses those caches only if
+both jobs build at the same paths with the same flags; keep `deps.sh` and
+`android-assemble.sh` in step.
+
 ## Running
 
 From a caos session with this repo at `sources/music-controller/<layer>`:
