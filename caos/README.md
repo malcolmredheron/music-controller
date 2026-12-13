@@ -10,6 +10,7 @@ when something it reads changes.
 |---|---|---|
 | `android-gradle-deps` | `rules/gradle-files` on `android/`, then `rules/gradle-deps`: a Gradle home with everything the build downloads, and the work that depends only on that | a Gradle file or a manifest changes (a code edit re-runs the short gradle-files step, whose output does not change) |
 | `android-app` | `rules/apk`, module `app`: `app-debug.apk`, `build.log`, `timings.txt` | anything in `android/` changes |
+| `android-app-signed` | caos-android's `rules/sign` on `android-app`'s APK: `app-debug.apk` signed with the app's own key (see Signing), `signing.txt` | `android-app` changes |
 | `android-testplayer` | `rules/apk`, module `testplayer`: `testplayer-debug.apk`, `build.log`, `timings.txt` | anything in `android/` changes |
 
 The APK jobs build `--offline`; only the dependency job downloads.
