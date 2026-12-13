@@ -1,0 +1,13 @@
+# <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
+../android-toolchain toolchain
+../android-gradle-deps gradle-deps
+../android-assemble.sh assemble.sh
+../../android/settings.gradle.kts settings.gradle.kts
+../../android/build.gradle.kts build.gradle.kts
+../../android/gradle.properties gradle.properties
+../../android/gradlew gradlew
+../../android/gradle gradle
+../../android/testplayer testplayer
+# app is in settings.gradle.kts, so Gradle needs its build script, but nothing
+# else of it: an app edit does not rebuild the testplayer.
+../../android/app/build.gradle.kts app.gradle.kts
