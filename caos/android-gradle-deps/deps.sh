@@ -54,6 +54,13 @@ mkdir -p "$out/gradle-home"
 mv "$GRADLE_USER_HOME/wrapper" "$out/gradle-home/wrapper"
 mv "$GRADLE_USER_HOME/caches" "$out/gradle-home/caches"
 find "$out/gradle-home" \( -name '*.zip' -path '*/wrapper/dists/*' -o -name '*.lck' -o -name '*.lock' -o -name 'gc.properties' \) -type f -delete
-du -sh "$out"/gradle-home/caches/* "$out"/gradle-home/caches/*/* 2>/dev/null | sort -h > "$out/gradle-home-sizes.txt" || true
+# Gradle's records of file hashes and changes are keyed on paths and
+# modification times, which copying the cache into a job changes, so they would
+# only be recomputed there.
+rm -rf "$out"/gradle-home/caches/journal-1 \
+  "$out"/gradle-home/caches/*/fileHashes \
+  "$out"/gradle-home/caches/*/fileContent \
+  "$out"/gradle-home/caches/*/file-changes
+du -h -d 3 "$out/gradle-home" | sort -h | tail -n 25 > "$out/gradle-home-sizes.txt" || true
 cp "$log" "$out/gradle-deps.log"
 caos put "$out" /cas/out
