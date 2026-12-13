@@ -3,7 +3,8 @@
 # Args:
 #   project      the android/ tree, with the OTHER module cut down to its build
 #                script (see each job's .caos-expr)
-#   gradle-deps  job 2's output: gradle-home/ (wrapper + module cache)
+#   gradle-deps  job 2's output: gradle-home/ (wrapper, module cache, and the
+#                compiled scripts, dexed libraries and build cache)
 #   module       app or testplayer
 # Output: <module>-debug.apk and build.log.
 set -euo pipefail
