@@ -1,5 +1,14 @@
-# app-debug.apk signed with the app's own key, so it installs over an earlier
-# install: caos-android's rules/sign, given android-app's output. The key is a
-# caos secret granted to rules/sign and bound to com.example.musiccontroller
-# (caos/README.md, "Signing"); without it this job fails.
-run --base:@@=github:softmax-universe/caos-android?rev=5c98ee081f1fbe641e617c622cd549f4f8f7980a&dir=rules/sign --apk:@=DEEP-DEPS/app
+# The directory you GRANT the app's signing key to (caos/README.md,
+# "Signing"). It runs no code of its own: it curries caos-android's rules/sign
+# with `apk` bound to this tree's own build of android/app. Its evaluated tree
+# holds everything it mounts, down to the android/ source, so a grant at a
+# branch's commits approves exactly those versions of the app, and a curried
+# arg cannot be bound again, so no caller can point it at another APK. The
+# server injects the key into rules/sign's job at /secret/<name>; it is never
+# in an argument.
+#
+# Run it as a tool (it takes no arguments); eval-path only forms it.
+HELP=<<END
+Sign this tree's app-debug.apk with the app's own key, so it installs over an earlier install. The key is a caos secret bound to com.example.musiccontroller and granted to this directory (caos/README.md, "Signing"); without the grant this fails with "no key". Returns the signed app-debug.apk and signing.txt, the signer certificate's digests.
+END
+curry --base:@@=github:softmax-universe/caos-android?rev=5c98ee081f1fbe641e617c622cd549f4f8f7980a&dir=rules/sign --apk:@=DEEP-DEPS/app --help=$HELP
