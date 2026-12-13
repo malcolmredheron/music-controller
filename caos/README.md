@@ -7,7 +7,7 @@ inputs, so a job re-runs only when something it reads changes.
 | job | reads | produces | re-runs when |
 |---|---|---|---|
 | `android-toolchain` | `android-toolchain/flake/`, `flake.lock` | worker image: JDK 17, SDK 35, build-tools 35.0.0 | the nixpkgs pin or the flake changes |
-| `android-gradle-deps` | the toolchain; Gradle files and manifests only | `gradle-home/`: the wrapper distribution and the module cache | a dependency, plugin, Gradle or manifest changes |
+| `android-gradle-deps` | the toolchain; Gradle files and manifests only | `gradle-home/`: the wrapper, the downloaded libraries, the compiled build scripts, the dexed libraries and Gradle's build cache | a dependency, plugin, Gradle or manifest changes |
 | `android-app` | the toolchain, the deps; `android/app`, the root Gradle files, testplayer's build script | `app-debug.apk`, `build.log` | app code changes |
 | `android-testplayer` | the same, the other way round | `testplayer-debug.apk`, `build.log` | testplayer code changes |
 
