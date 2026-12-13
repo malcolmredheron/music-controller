@@ -1,0 +1,5 @@
+# app-debug.apk signed with the app's own key, so it installs over an earlier
+# install: caos-android's rules/sign, given android-app's output. The key is a
+# caos secret granted to rules/sign and bound to com.example.musiccontroller
+# (caos/README.md, "Signing"); without it this job fails.
+run --base:@@=github:softmax-universe/caos-android?rev=5c98ee081f1fbe641e617c622cd549f4f8f7980a&dir=rules/sign --apk:@=DEEP-DEPS/app
