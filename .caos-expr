@@ -1,0 +1,17 @@
+# The repo's root caos expression: how caos evaluates this tree.
+#
+# It does two things, the same way caos' own repo does:
+#   1. mounts the two caos workers the build needs at `caos-core/` (only in the
+#      EVALUATED tree; nothing is committed), pinned to one caos commit;
+#   2. runs caos' deep-deps over the tree, so any directory may carry a `DEPS`
+#      file naming files elsewhere in the repo (`<path> <name>`, relative to that
+#      directory) and find them mounted at `DEEP-DEPS/<name>`.
+#
+# The jobs live under caos/ (see caos/README.md). Nothing here builds anything:
+# a job runs only when its path is evaluated, e.g. eval-path caos/android-app.
+#
+# To move to a newer caos, change BOTH revs below (one line each; a `.caos-expr`
+# line cannot be wrapped).
+CORE=graft --flake-builder:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core/flake-builder --deep-deps:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core/deep-deps
+T=mount --in:@=. --caos-core=$CORE
+run --base=$CORE/deep-deps --in=$T
