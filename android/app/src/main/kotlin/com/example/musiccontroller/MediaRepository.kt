@@ -34,7 +34,7 @@ data class SessionInfo(
     val durationMs: Long,
     val canPrev: Boolean,
     val canNext: Boolean,
-    /** False for a remembered app that currently has no media session (shown after the live ones). */
+    /** False for a remembered app that currently has no media session. */
     val isLive: Boolean = true,
 )
 
@@ -44,6 +44,8 @@ data class MediaUiState(
     val volume: Int = 0,
     val maxVolume: Int = 1,
     val selectedId: String? = null,
+    /** Bumped whenever something starts playing and the list is re-sorted; the UI rewinds its source row. */
+    val playEpoch: Int = 0,
 )
 
 /** Process-wide holder; both the listener service and the activity use it. */
@@ -62,6 +64,9 @@ object MediaRepository {
     private var liveIdToPackage = emptyMap<String, String>()
     /** Packages that have played media, most recent first. Persisted. */
     private val knownPackages = mutableListOf<String>()
+    /** Live session ids that have started playing, most recent first. Orders sessions within one app. */
+    private val recentIds = mutableListOf<String>()
+    private var playEpoch = 0
     private var started = false
     private lateinit var appContext: Context
     private val controllers = mutableMapOf<String, MediaController>()
@@ -137,16 +142,25 @@ object MediaRepository {
                 canPrev = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
                 canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             )
-        }.sortedWith(compareByDescending<SessionInfo> { it.isPlaying }.thenByDescending { it.title != null }) // like the lock screen
+        }
         // Follow playback: if something else started playing (via system controls, the app itself,
         // a headset...), show it instead of a stale explicit selection. Silent: no pause, no speech.
+        // Whatever starts playing also moves to the front of the source list, so the selection is
+        // back at the start of the list and cycling goes on from there.
         val nowPlaying = live.filter { it.isPlaying }.map { it.id }.toSet()
         val started = nowPlaying - playingIds
-        if (started.isNotEmpty() && selectedId !in started) selectedId = started.first()
+        if (started.isNotEmpty()) {
+            if (selectedId !in started) selectedId = started.first()
+            // The selected one is moved last, so it ends up first.
+            val order = live.filter { it.id in started }.sortedBy { it.id == selectedId }
+            order.forEach { recentIds.remove(it.id); recentIds.add(0, it.id) }
+            remember(order.map { it.packageName })
+            playEpoch++
+        }
         playingIds = nowPlaying
-        remember(live.filter { it.id in started }.map { it.packageName })
+        recentIds.retainAll(controllers.keys)
 
-        // Remembered apps with no live session stay selectable at the end of the list.
+        // Remembered apps with no live session stay selectable, in their recency position.
         val liveForPkg = live.groupBy { it.packageName }
         val inactive = knownPackages.filter { it !in liveForPkg }.mapNotNull { pkg ->
             val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
@@ -157,7 +171,12 @@ object MediaRepository {
                 positionMs = 0, durationMs = 0, canPrev = false, canNext = false, isLive = false,
             )
         }
-        val sessions = live + inactive
+        // Most recently played first; only starting playback reorders this, switching source doesn't.
+        // Sessions that have never played go last.
+        fun rank(l: List<String>, k: String) = l.indexOf(k).let { if (it < 0) Int.MAX_VALUE else it }
+        val sessions = (live + inactive).sortedWith(
+            compareBy<SessionInfo> { rank(knownPackages, it.packageName) }
+                .thenBy { rank(recentIds, it.id) }.thenBy { it.id })
 
         // Keep the selection on the same *app* when its session appears or disappears.
         val sel = selectedId
@@ -173,6 +192,7 @@ object MediaRepository {
             volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC),
             maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
             selectedId = (sessions.firstOrNull { it.id == selectedId } ?: sessions.firstOrNull())?.id,
+            playEpoch = playEpoch,
         )
         PebbleBridge.push(appContext, _state.value)
     }
@@ -197,10 +217,9 @@ object MediaRepository {
         selected()?.let { speak(it.appLabel) }
     }
 
-    /** Cycles in a fixed order (not the playing-first display order, which changes as we pause things). */
+    /** Steps through the recency-ordered list; selecting doesn't reorder it, only playing does. */
     fun cycleSource() {
-        val all = _state.value.sessions
-        val l = all.filter { it.isLive }.sortedBy { it.id } + all.filter { !it.isLive }
+        val l = _state.value.sessions
         if (l.isEmpty()) return
         val i = l.indexOfFirst { it.id == _state.value.selectedId }
         select(l[(i + 1) % l.size].id)

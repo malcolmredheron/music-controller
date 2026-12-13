@@ -78,7 +78,10 @@ fun App() {
 
         // Source switcher
         if (ui.sessions.size > 1) {
-            Row(Modifier.testTag("sources").horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Something started playing: the list was re-sorted with it first, so show the start again.
+            val scroll = rememberScrollState()
+            LaunchedEffect(ui.playEpoch) { scroll.animateScrollTo(0) }
+            Row(Modifier.testTag("sources").horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ui.sessions.forEach { o ->
                     FilterChip(
                         selected = o.id == s.id,
