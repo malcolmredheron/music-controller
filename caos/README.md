@@ -33,8 +33,17 @@ returns the hash of a tree holding `app-debug.apk`, `build.log` and
 
 ## Signing
 
-Debug builds are signed with a fresh debug key each time, so a caos build
-does not install over an earlier install (local or caos). A stable key is
-planned as a separate signer that holds the keys.
+`android-app` is signed with a fresh debug key each time, so it does not
+install over an earlier install. `android-app-signed` re-signs it with the
+app's own key, using caos-android's `rules/sign`. The key is a caos secret in
+your store, bound to `com.example.musiccontroller` and granted to that rule
+only; nothing in this repo holds it. caos-android's README, "Signing", says
+how to write and grant it. For the debug key your local builds already use,
+the keystore is `.android-home/debug.keystore` (the dev shell's
+`ANDROID_USER_HOME`), so a signed caos build installs over a local one.
+
+Without the grant, `android-app-signed` fails with "no key is bound to
+com.example.musiccontroller". After moving `caos/` to a caos-android commit
+where `rules/sign`, its image or its caos pin changed, push the grant again.
 
 The Android emulator (`scripts/emu-*`) needs `/dev/kvm` and stays local.
