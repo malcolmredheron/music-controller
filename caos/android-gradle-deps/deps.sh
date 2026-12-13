@@ -1,14 +1,22 @@
-# Job 2: download everything Gradle needs, from the build scripts alone.
+# Job 2: everything Gradle needs or derives from the build scripts and the
+# dependencies alone.
 #
 # Args: project, the android/ tree cut down to its Gradle files and manifests
 # (see .caos-expr). Kotlin sources are NOT an input, so editing code never
-# re-runs this job. Output: gradle-home/, a read-only Gradle user home holding
-# the wrapper's distribution and the module cache, which the assemble jobs
+# re-runs this job. Output: gradle-home/, a Gradle user home the assemble jobs
 # copy and build --offline against.
 #
-# How it gets everything: it builds the skeleton (one placeholder Kotlin file per
-# module) with the same tasks the real build runs, so every plugin, compiler and
-# library the real build resolves is downloaded here.
+# How: it builds the skeleton (one placeholder Kotlin file per module) with the
+# same tasks and flags the real build uses. That downloads every plugin,
+# compiler and library the real build resolves, and also does the work that
+# depends only on those, which the assemble jobs then reuse instead of redoing:
+#   - caches/<gradle version>/kotlin-dsl, caches/jars-*: the compiled
+#     *.gradle.kts scripts and the instrumented plugin classpath;
+#   - caches/transforms-*: each library extracted and dexed;
+#   - caches/build-cache-1: task outputs such as the merged library dex.
+# Those are only reused if the assemble jobs build at the same paths
+# (/tmp/project, /tmp/gradle-home) with the same flags; keep them in step with
+# ../android-assemble.sh.
 set -euo pipefail
 
 export HOME=/tmp/home
@@ -29,7 +37,7 @@ for module in app testplayer; do
 done
 
 log=/tmp/gradle-deps.log
-if ! bash ./gradlew --no-daemon --console=plain --stacktrace \
+if ! bash ./gradlew --no-daemon --console=plain --stacktrace --build-cache \
     -Pandroid.aapt2FromMavenOverride="$AAPT2" \
     -Pkotlin.compiler.execution.strategy=in-process \
     -PversionStamp=caos-deps \
@@ -39,13 +47,13 @@ if ! bash ./gradlew --no-daemon --console=plain --stacktrace \
   exit 1
 fi
 
-# Keep only what a later build reads: the unpacked wrapper distribution (and its
-# .ok marker) and the module cache. Drop the zip, the lock files and every
-# machine-local cache (daemon logs, native libs, transforms, file hashes).
+# Keep the wrapper distribution (unpacked, with its .ok marker) and the caches.
+# Drop the distribution zip, lock files, and what only a running daemon uses.
 out=/tmp/out
-mkdir -p "$out/gradle-home/caches"
+mkdir -p "$out/gradle-home"
 mv "$GRADLE_USER_HOME/wrapper" "$out/gradle-home/wrapper"
-mv "$GRADLE_USER_HOME/caches/modules-2" "$out/gradle-home/caches/modules-2"
+mv "$GRADLE_USER_HOME/caches" "$out/gradle-home/caches"
 find "$out/gradle-home" \( -name '*.zip' -path '*/wrapper/dists/*' -o -name '*.lck' -o -name '*.lock' -o -name 'gc.properties' \) -type f -delete
+du -sh "$out"/gradle-home/caches/* "$out"/gradle-home/caches/*/* 2>/dev/null | sort -h > "$out/gradle-home-sizes.txt" || true
 cp "$log" "$out/gradle-deps.log"
 caos put "$out" /cas/out
