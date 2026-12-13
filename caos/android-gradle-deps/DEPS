@@ -1,12 +1,2 @@
 # <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
-../android-toolchain toolchain
-# Only the Gradle files and the manifests: no Kotlin sources.
-../../android/settings.gradle.kts settings.gradle.kts
-../../android/build.gradle.kts build.gradle.kts
-../../android/gradle.properties gradle.properties
-../../android/gradlew gradlew
-../../android/gradle gradle
-../../android/app/build.gradle.kts app.gradle.kts
-../../android/app/src/main/AndroidManifest.xml app.AndroidManifest.xml
-../../android/testplayer/build.gradle.kts testplayer.gradle.kts
-../../android/testplayer/src/main/AndroidManifest.xml testplayer.AndroidManifest.xml
+../../android android
