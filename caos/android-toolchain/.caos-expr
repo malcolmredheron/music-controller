@@ -1,5 +1,0 @@
-# Job 1: the Android toolchain as a caos worker image (JDK 17, Android SDK 35,
-# build-tools 35.0.0). Built by caos' flake-builder from flake/ and the repo's
-# root flake.lock, so it is rebuilt only when one of those changes.
-# flake/ holds only the flake and its /worker, so the image key is exactly them.
-run --base:@=DEEP-DEPS/flake-builder --in:@=flake --lock:@=DEEP-DEPS/flake.lock
