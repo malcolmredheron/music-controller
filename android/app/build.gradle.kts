@@ -6,8 +6,8 @@ plugins {
 
 
 // Stamp the build into versionName so `dumpsys package` shows exactly which build is installed:
-// the git commit locally, or `-PversionStamp=...` where there is no git checkout (the caos build
-// passes a hash of its input tree).
+// the git commit locally, or, where there is no git checkout, the hash of the input tree that caos'
+// Android rules pass as `-PcaosInputHash`.
 fun git(vararg args: String): String = try {
     providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
 } catch (e: Exception) { "" }
