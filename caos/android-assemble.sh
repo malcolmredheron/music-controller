@@ -33,7 +33,9 @@ cd /tmp/project
 stamp="caos-$(caos hash /cas/args/project | cut -c1-12)"
 
 log=/tmp/build.log
-if ! bash ./gradlew --offline --no-daemon --console=plain --stacktrace \
+# --build-cache, the paths and the -P flags match deps.sh, so the work it did
+# for the same build scripts and libraries is reused here.
+if ! bash ./gradlew --offline --no-daemon --console=plain --stacktrace --build-cache \
     -Pandroid.aapt2FromMavenOverride="$AAPT2" \
     -Pkotlin.compiler.execution.strategy=in-process \
     -PversionStamp="$stamp" \
