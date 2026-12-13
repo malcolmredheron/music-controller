@@ -9,7 +9,7 @@ enum {
 #define STR_LEN 64
 
 static Window *s_window;
-static TextLayer *s_source, *s_title, *s_artist, *s_time, *s_status;
+static TextLayer *s_source, *s_title, *s_artist, *s_time;
 static char s_time_buf[12];
 static char s_source_buf[STR_LEN], s_title_buf[STR_LEN], s_artist_buf[STR_LEN];
 static bool s_playing;
@@ -26,14 +26,6 @@ static void send_cmd(uint8_t cmd) {
   if (app_message_outbox_begin(&out) != APP_MSG_OK) return;
   dict_write_uint8(out, MESSAGE_KEY_COMMAND, cmd);
   app_message_outbox_send();
-}
-
-static void refresh_status(void) {
-  if (!s_title_buf[0]) {
-    text_layer_set_text(s_status, "Waiting for phone...");
-  } else {
-    text_layer_set_text(s_status, s_playing ? "Playing" : "Paused");
-  }
 }
 
 static void show_clock(struct tm *t) {
@@ -61,7 +53,6 @@ static void inbox_received(DictionaryIterator *it, void *ctx) {
   }
   if ((t = dict_find(it, MESSAGE_KEY_PLAYING))) s_playing = t->value->uint8 != 0;
   if ((t = dict_find(it, MESSAGE_KEY_VOLUME))) s_volume_pct = t->value->uint8;
-  refresh_status();
   if (s_icons) layer_mark_dirty(s_icons);
 }
 
@@ -159,31 +150,65 @@ static TextLayer *make_text(Layer *parent, GRect r, const char *font, GTextAlign
   return l;
 }
 
+// The largest numeric font whose "00:00" fits in max_w; *size gets the text's measured size.
+static const char *clock_font(int max_w, GSize *size) {
+  static const char *const fonts[] = {
+    FONT_KEY_ROBOTO_BOLD_SUBSET_49, FONT_KEY_LECO_42_NUMBERS, FONT_KEY_LECO_38_BOLD_NUMBERS,
+    FONT_KEY_LECO_36_BOLD_NUMBERS, FONT_KEY_LECO_32_BOLD_NUMBERS,
+  };
+  for (unsigned i = 0; ; i++) {
+    *size = graphics_text_layout_get_content_size("00:00", fonts_get_system_font(fonts[i]),
+        GRect(0, 0, 1000, 200), GTextOverflowModeWordWrap, GTextAlignmentLeft);
+    if (size->w <= max_w || i == ARRAY_LENGTH(fonts) - 1) return fonts[i];
+  }
+}
+
+// Top half: app, artist, track, each bigger than the last. Bottom half: the clock.
 static void window_load(Window *w) {
   Layer *root = window_get_root_layer(w);
   GRect b = layer_get_bounds(root);
-  int m = PBL_IF_ROUND_ELSE(24, 6), width = b.size.w - 2 * m - PBL_IF_ROUND_ELSE(0, ICON_W);
+  int m = PBL_IF_ROUND_ELSE(30, 6), width = b.size.w - 2 * m - PBL_IF_ROUND_ELSE(0, ICON_W);
   GTextAlignment al = PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft);
   window_set_background_color(w, GColorBlack);
 
-  s_source = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(14, 4), width, 20), FONT_KEY_GOTHIC_18, al);
-  s_title = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(30, 26), width, 54), FONT_KEY_GOTHIC_24_BOLD, al);
-  s_artist = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(84, 82), width, 22), FONT_KEY_GOTHIC_18, al);
-  s_time = make_text(root, GRect(m, PBL_IF_ROUND_ELSE(108, 104), width, 40), FONT_KEY_LECO_32_BOLD_NUMBERS, al);
-  s_status = make_text(root, GRect(m, b.size.h - PBL_IF_ROUND_ELSE(34, 22), width, 20), FONT_KEY_GOTHIC_14, al);
+  // Font, and the height one line of it takes, for each row; a step up on the big (emery) screen.
+  bool big = b.size.h >= 220;
+  const char *f_src = big ? FONT_KEY_GOTHIC_18 : FONT_KEY_GOTHIC_14;
+  const char *f_art = big ? FONT_KEY_GOTHIC_24 : FONT_KEY_GOTHIC_18;
+  const char *f_ttl = big ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_24_BOLD;
+  int h_src = big ? 20 : 16, h_art = big ? 26 : 20, h_ttl = big ? 30 : 26;
+
+  int y = PBL_IF_ROUND_ELSE(12, 0);
+  s_source = make_text(root, GRect(m, y, width, h_src + 4), f_src, al);
+  y += h_src;
+  s_artist = make_text(root, GRect(m, y, width, h_art + 4), f_art, al);
+  y += h_art;
+  s_title = make_text(root, GRect(m, y, width, 2 * h_ttl + 4), f_ttl, al);  // two lines
+  y += 2 * h_ttl + 4;
+
+  // Clock: as large as fits beside the icons, centred in what is left below the text.
+  int time_x = PBL_IF_ROUND_ELSE(24, 0);
+  int time_w = PBL_IF_ROUND_ELSE(b.size.w - 2 * 24, b.size.w - ICON_W - 4);
+  int bottom = b.size.h - PBL_IF_ROUND_ELSE(20, 0);
+  GSize ts;
+  const char *f_time = clock_font(time_w, &ts);
+  int time_y = y + (bottom - y - ts.h) / 2;
+  if (time_y < y - 4) time_y = y - 4;
+  s_time = make_text(root, GRect(time_x, time_y, time_w, ts.h + 8), f_time, GTextAlignmentCenter);
+
   s_icons = layer_create(GRect(b.size.w - ICON_W - PBL_IF_ROUND_ELSE(6, 2), 0, ICON_W, b.size.h));
   layer_set_update_proc(s_icons, icons_update);
   layer_add_child(root, s_icons);
   text_layer_set_text(s_source, "Music");
+  text_layer_set_text(s_artist, "Waiting for phone...");  // until the first state arrives
   time_t now = time(NULL);
   show_clock(localtime(&now));
-  refresh_status();
 }
 
 static void window_unload(Window *w) {
   layer_destroy(s_icons); s_icons = NULL;
   text_layer_destroy(s_source); text_layer_destroy(s_title);
-  text_layer_destroy(s_artist); text_layer_destroy(s_status); text_layer_destroy(s_time);
+  text_layer_destroy(s_artist); text_layer_destroy(s_time);
 }
 
 static void init(void) {

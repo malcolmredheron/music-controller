@@ -15,6 +15,10 @@ Android media controller (like the lock-screen player) plus a Pebble watch compa
     pebble-setup                      # once
     cd watch && pebble build
     pebble install --emulator basalt && pebble screenshot --emulator basalt w.png
+    pebble emu-button push up --emulator basalt    # hold a button; `release` lets go
+    pebble kill                                    # stop the emulator
+
+If the emulator never finishes booting, its saved flash image is corrupt: `pebble wipe`.
 
 The phone app reaches the watch through the Pebble phone app (PebbleKit), so a real
 phone + watch (or Pebble phone app on the emulator) is needed to test the link end to end.

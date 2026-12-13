@@ -74,6 +74,12 @@
             # pebble-tool runs on the Nix python, not one uv downloads (those need nix-ld).
             export UV_PYTHON="${pkgs.python313}/bin/python3.13"
             export UV_PYTHON_DOWNLOADS=never
+            # pebble-tool finds a running emulator through pb-emulator.json in the temp dir, but
+            # every `nix develop` gets a fresh one: each command then boots another emulator on
+            # the same flash image, which corrupts it (boot loop; fix with `pebble wipe`).
+            export TMPDIR="$PWD/.pebble-home/tmp"
+            export TMP="$TMPDIR" TEMP="$TMPDIR" TEMPDIR="$TMPDIR"
+            mkdir -p "$TMPDIR"
             export UV_TOOL_DIR="$PWD/.pebble-home/tool"
             export UV_TOOL_BIN_DIR="$PWD/.pebble-home/bin"
             export PATH="$UV_TOOL_BIN_DIR:$PWD/scripts:$PATH"
