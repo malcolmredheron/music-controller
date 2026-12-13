@@ -9,4 +9,4 @@
 #
 # Run it as a tool with no arguments (its help is rules/sign's, whose `apk` is
 # bound here); eval-path only forms it.
-curry --base:@@=github:softmax-universe/caos-android?rev=5c98ee081f1fbe641e617c622cd549f4f8f7980a&dir=rules/sign --apk:@=DEEP-DEPS/app
+curry --base:@@=github:softmax-universe/caos-android?rev=fae90f8ac7e131d0ee0abab64c81f93b85c1db0e&dir=rules/sign --apk:@=DEEP-DEPS/app
