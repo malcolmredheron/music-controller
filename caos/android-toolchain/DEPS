@@ -1,0 +1,5 @@
+# <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
+# caos' flake-builder, mounted at caos-core/ by the root .caos-expr.
+../../caos-core/flake-builder flake-builder
+# The repo's one flake.lock, so this image pins the same nixpkgs as `nix develop`.
+../../flake.lock flake.lock
