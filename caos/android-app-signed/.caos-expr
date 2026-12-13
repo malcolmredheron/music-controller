@@ -7,8 +7,6 @@
 # server injects the key into rules/sign's job at /secret/<name>; it is never
 # in an argument.
 #
-# Run it as a tool (it takes no arguments); eval-path only forms it.
-HELP=<<END
-Sign this tree's app-debug.apk with the app's own key, so it installs over an earlier install. The key is a caos secret bound to com.example.musiccontroller and granted to this directory (caos/README.md, "Signing"); without the grant this fails with "no key". Returns the signed app-debug.apk and signing.txt, the signer certificate's digests.
-END
-curry --base:@@=github:softmax-universe/caos-android?rev=5c98ee081f1fbe641e617c622cd549f4f8f7980a&dir=rules/sign --apk:@=DEEP-DEPS/app --help=$HELP
+# Run it as a tool with no arguments (its help is rules/sign's, whose `apk` is
+# bound here); eval-path only forms it.
+curry --base:@@=github:softmax-universe/caos-android?rev=5c98ee081f1fbe641e617c622cd549f4f8f7980a&dir=rules/sign --apk:@=DEEP-DEPS/app
