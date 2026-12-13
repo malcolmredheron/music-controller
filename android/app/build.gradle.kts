@@ -11,7 +11,7 @@ plugins {
 fun git(vararg args: String): String = try {
     providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
 } catch (e: Exception) { "" }
-val gitVersion = (findProperty("versionStamp") as String?)
+val gitVersion = (findProperty("caosInputHash") as String?)?.let { "caos-$it" }
     ?: (git("rev-parse", "--short", "HEAD").ifEmpty { "nogit" } +
         (if (git("status", "--porcelain").isNotEmpty()) "+dirty" else ""))
 
