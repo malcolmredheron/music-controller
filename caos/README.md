@@ -43,8 +43,9 @@ how to write and grant it. For the debug key your local builds already use,
 the keystore is `.android-home/debug.keystore` (the dev shell's
 `ANDROID_USER_HOME`), so a signed caos build installs over a local one.
 
-Without the grant, `android-app-signed` fails with "no key is bound to
-com.example.musiccontroller". After moving `caos/` to a caos-android commit
+Without the grant, `android-app-signed` fails with "no key" (no key granted
+at all) or "no key is bound to com.example.musiccontroller" (keys for other
+apps only). After moving `caos/` to a caos-android commit
 where `rules/sign`, its image or its caos pin changed, push the grant again.
 
 The Android emulator (`scripts/emu-*`) needs `/dev/kvm` and stays local.
