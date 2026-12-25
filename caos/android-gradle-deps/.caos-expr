@@ -5,5 +5,5 @@
 #
 # To move to a newer caos-android, change every rev= in caos/ (one per line; a
 # `.caos-expr` line cannot be wrapped).
-FILES=run --base:@@=github:softmax-universe/caos-android?rev=fae90f8ac7e131d0ee0abab64c81f93b85c1db0e&dir=rules/gradle-files --project:@=DEEP-DEPS/android
-run --base:@@=github:softmax-universe/caos-android?rev=fae90f8ac7e131d0ee0abab64c81f93b85c1db0e&dir=rules/gradle-deps --project=$FILES
+FILES=run --base:@@=github:softmax-universe/caos-android?rev=643679d1b38f95f9c823c05f3ca745a0ccf57654&dir=rules/gradle-files --project:@=DEEP-DEPS/android
+run --base:@@=github:softmax-universe/caos-android?rev=643679d1b38f95f9c823c05f3ca745a0ccf57654&dir=rules/gradle-deps --project=$FILES
