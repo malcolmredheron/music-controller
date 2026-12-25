@@ -4,7 +4,7 @@ Android media controller (like the lock-screen player) plus a Pebble watch compa
 
 - `android/app` – the phone app; `android/testplayer` – fake media sources for the emulator
 - `watch/` – Pebble C app; protocol in `watch/PROTOCOL.md`
-- `caos/` – the Android build as cached caos jobs; see `caos/README.md`
+- `caos/` – the Android and Pebble builds as cached caos jobs; see `caos/README.md`
 - `scripts/` – `emu-start`, `emu-install`, `emu-shot` (Android emulator, needs /dev/kvm); `pebble-setup`
 
 ## Android
