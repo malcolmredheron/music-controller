@@ -1,0 +1,3 @@
+# <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
+../../watch watch
+../../caos-pebble/app app

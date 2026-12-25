@@ -1,7 +1,10 @@
 # Building in caos
 
 The Android build as caos jobs, using the generic rules in
-[softmax-universe/caos-android](https://github.com/softmax-universe/caos-android).
+[softmax-universe/caos-android](https://github.com/softmax-universe/caos-android),
+and the Pebble build, using those in
+[softmax-universe/caos-pebble](https://github.com/softmax-universe/caos-pebble)
+(see Pebble, below).
 Each job is a directory with a `.caos-expr`; caos runs a job when its path is
 evaluated and caches the result on the job's inputs, so a job re-runs only
 when something it reads changes.
@@ -67,3 +70,22 @@ Moving `caos/` to another caos-android commit changes the curry directory,
 so a branch grant needs a push for the commits that do it.
 
 The Android emulator (`scripts/emu-*`) needs `/dev/kvm` and stays local.
+
+## Pebble
+
+The watch app in `watch/` builds with the rules in
+[softmax-universe/caos-pebble](https://github.com/softmax-universe/caos-pebble),
+mounted by the root `.caos-expr` at `caos-pebble/` (its `rules/`) from one
+pinned commit, as caos-android's are. The SDK comes with that commit, so
+moving to a newer SDK is moving the one `rev=`.
+
+| job | what it is | re-runs when |
+|---|---|---|
+| `pebble-app` | `rules/app` on `watch/`: `music-controller.pbw` (every platform in `watch/package.json`), `build.log`, `timings.txt` | anything in `watch/` changes |
+
+    eval-path sources/music-controller/<layer>/caos/pebble-app
+
+returns the hash of a tree holding the `.pbw`. To get it onto a watch, send
+it with caos' `sendme-export`, receive it on a computer with
+`sendme receive <ticket>`, and install it with `pebble install`. The Pebble
+emulator (`pebble install --emulator`) stays local.

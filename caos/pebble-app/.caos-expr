@@ -1,0 +1,3 @@
+# music-controller.pbw, built by caos-pebble's rules/app (from the root's
+# caos-pebble mount), which brings the SDK that caos-pebble commit pins.
+run --base:@=DEEP-DEPS/app --project:@=DEEP-DEPS/watch
