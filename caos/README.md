@@ -1,7 +1,10 @@
 # Building in caos
 
 The Android build as caos jobs, using the generic rules in
-[softmax-universe/caos-android](https://github.com/softmax-universe/caos-android).
+[softmax-universe/caos-android](https://github.com/softmax-universe/caos-android),
+and the Pebble build, using those in
+[softmax-universe/caos-pebble](https://github.com/softmax-universe/caos-pebble)
+(see Pebble, below).
 Each job is a directory with a `.caos-expr`; caos runs a job when its path is
 evaluated and caches the result on the job's inputs, so a job re-runs only
 when something it reads changes.
