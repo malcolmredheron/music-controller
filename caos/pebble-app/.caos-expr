@@ -1,0 +1,3 @@
+# music-controller.pbw, built by caos-pebble's rules/pbw (from the root's
+# caos-pebble mount) against the shared SDK job.
+run --base:@=DEEP-DEPS/pbw --project:@=DEEP-DEPS/watch --sdk:@=DEEP-DEPS/pebble-sdk

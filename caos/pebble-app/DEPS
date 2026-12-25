@@ -1,0 +1,4 @@
+# <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
+../pebble-sdk pebble-sdk
+../../watch watch
+../../caos-pebble/pbw pbw
