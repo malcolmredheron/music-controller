@@ -1,2 +1,3 @@
 # <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
 ../android-app app
+../../caos-android/sign sign

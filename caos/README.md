@@ -17,9 +17,11 @@ The APK jobs build `--offline`; only the dependency job downloads.
 `versionName` gets the hash caos-android's rules pass as `-PcaosInputHash`,
 since a job has no git checkout.
 
-The rules are pinned to one caos-android commit, written once per job (a
-`.caos-expr` line cannot be wrapped or spliced): change every `rev=` under
-`caos/` together.
+The rules come from one pinned commit of caos-android's main, mounted once
+by the root `.caos-expr` at `caos-android/` (its `rules/`, in the evaluated
+tree only). Each job names the rules it uses in its `DEPS` file, such as
+`../../caos-android/apk apk`. To move to a newer caos-android, change the
+one `rev=` in the root `.caos-expr`.
 
 ## Running
 

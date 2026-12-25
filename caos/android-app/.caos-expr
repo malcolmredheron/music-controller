@@ -1,3 +1,3 @@
-# app-debug.apk, built by caos-android's rules/apk against the shared
-# dependency job.
-run --base:@@=github:softmax-universe/caos-android?rev=fae90f8ac7e131d0ee0abab64c81f93b85c1db0e&dir=rules/apk --project:@=DEEP-DEPS/android --gradle-deps:@=DEEP-DEPS/gradle-deps --module=app
+# app-debug.apk, built by caos-android's rules/apk (from the root's
+# caos-android mount) against the shared dependency job.
+run --base:@=DEEP-DEPS/apk --project:@=DEEP-DEPS/android --gradle-deps:@=DEEP-DEPS/gradle-deps --module=app

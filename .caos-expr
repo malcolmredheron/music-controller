@@ -6,8 +6,11 @@
 # at `caos-core/` (only in the EVALUATED tree), as caos-apple and caos-android
 # do, from one pinned caos commit, written twice: move both together.
 #
-# The jobs live under caos/ (see caos/README.md); the build rules they use come
-# from softmax-universe/caos-android. Nothing here builds anything: a job runs
-# only when its path is evaluated, e.g. eval-path caos/android-app.
-T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core
+# The jobs live under caos/ (see caos/README.md). The build rules they use,
+# softmax-universe/caos-android's rules/, are mounted at `caos-android/`, also
+# only in the evaluated tree: this is the one caos-android pin, and the jobs
+# reach the rules through `DEPS` lines such as `../../caos-android/apk apk`.
+# Nothing here builds anything: a job runs only when its path is evaluated,
+# e.g. eval-path caos/android-app.
+T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=643679d1b38f95f9c823c05f3ca745a0ccf57654&dir=rules
 run --base:@@=github:softmax-universe/caos?rev=afeb858e42bc218b1ea0b1b818f6c86f0ecc524e&dir=caos-core/deep-deps --in=$T

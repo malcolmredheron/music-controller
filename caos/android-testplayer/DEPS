@@ -1,3 +1,4 @@
 # <path> <name>, relative to this directory; mounted at DEEP-DEPS/<name>.
 ../android-gradle-deps gradle-deps
 ../../android android
+../../caos-android/apk apk
