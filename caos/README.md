@@ -76,12 +76,12 @@ The Android emulator (`scripts/emu-*`) needs `/dev/kvm` and stays local.
 The watch app in `watch/` builds with the rules in
 [softmax-universe/caos-pebble](https://github.com/softmax-universe/caos-pebble),
 mounted by the root `.caos-expr` at `caos-pebble/` (its `rules/`) from one
-pinned commit, as caos-android's are.
+pinned commit, as caos-android's are. The SDK comes with that commit, so
+moving to a newer SDK is moving the one `rev=`.
 
 | job | what it is | re-runs when |
 |---|---|---|
-| `pebble-sdk` | `rules/sdk`: pebble-tool 5.5.1 and SDK 4.44, installed, as `pebble-sdk.tar` | a version in its `.caos-expr` or the caos-pebble pin changes |
-| `pebble-app` | `rules/pbw` on `watch/`: `music-controller.pbw` (every platform in `watch/package.json`), `build.log`, `timings.txt` | anything in `watch/` changes |
+| `pebble-app` | `rules/app` on `watch/`: `music-controller.pbw` (every platform in `watch/package.json`), `build.log`, `timings.txt` | anything in `watch/` changes |
 
     eval-path sources/music-controller/<layer>/caos/pebble-app
 
