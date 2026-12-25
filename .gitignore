@@ -1,6 +1,7 @@
 .direnv/
 .android-home/
 .gradle/
+.kotlin/
 build/
 local.properties
 node_modules/

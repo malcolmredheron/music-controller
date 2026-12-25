@@ -1,0 +1,9 @@
+# Gradle's dependencies for android/, built by caos-android's rules: the
+# project cut down to its Gradle files, then a Gradle home with everything
+# they resolve. Shared by both APK jobs. Re-runs only when a Gradle file or a
+# manifest changes: a code edit changes gradle-files' input, not its output.
+#
+# To move to a newer caos-android, change every rev= in caos/ (one per line; a
+# `.caos-expr` line cannot be wrapped).
+FILES=run --base:@@=github:softmax-universe/caos-android?rev=fae90f8ac7e131d0ee0abab64c81f93b85c1db0e&dir=rules/gradle-files --project:@=DEEP-DEPS/android
+run --base:@@=github:softmax-universe/caos-android?rev=fae90f8ac7e131d0ee0abab64c81f93b85c1db0e&dir=rules/gradle-deps --project=$FILES

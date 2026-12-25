@@ -1,0 +1,67 @@
+# Building in caos
+
+The Android build as caos jobs, using the generic rules in
+[softmax-universe/caos-android](https://github.com/softmax-universe/caos-android).
+Each job is a directory with a `.caos-expr`; caos runs a job when its path is
+evaluated and caches the result on the job's inputs, so a job re-runs only
+when something it reads changes.
+
+| job | what it is | re-runs when |
+|---|---|---|
+| `android-gradle-deps` | `rules/gradle-files` on `android/`, then `rules/gradle-deps`: a Gradle home with everything the build downloads, and the work that depends only on that | a Gradle file or a manifest changes (a code edit re-runs the short gradle-files step, whose output does not change) |
+| `android-app` | `rules/apk`, module `app`: `app-debug.apk`, `build.log`, `timings.txt` | anything in `android/` changes |
+| `android-app-signed` | a tool, the directory you grant the signing key to: caos-android's `rules/sign` curried with `android-app`'s APK; returns `app-debug.apk` signed with the app's own key (see Signing) and `signing.txt` | `android-app` changes |
+| `android-testplayer` | `rules/apk`, module `testplayer`: `testplayer-debug.apk`, `build.log`, `timings.txt` | anything in `android/` changes |
+
+The APK jobs build `--offline`; only the dependency job downloads.
+`versionName` gets the hash caos-android's rules pass as `-PcaosInputHash`,
+since a job has no git checkout.
+
+The rules are pinned to one caos-android commit, written once per job (a
+`.caos-expr` line cannot be wrapped or spliced): change every `rev=` under
+`caos/` together.
+
+## Running
+
+From a caos session with this repo at `sources/music-controller/<layer>`:
+
+    eval-path sources/music-controller/<layer>/caos/android-app
+
+returns the hash of a tree holding `app-debug.apk`, `build.log` and
+`timings.txt`; read them with caos' `ls`/`read` and `root=<hash>`. Same for
+`caos/android-testplayer`. To get an APK onto a phone, send it with caos'
+`sendme-export` and receive it with `sendme receive <ticket>`.
+
+## Signing
+
+`android-app` is signed with a fresh debug key each time, so it does not
+install over an earlier install. `android-app-signed` re-signs it with the
+app's own key. It is a curry of caos-android's `rules/sign` with `apk` bound
+to `android-app`'s output, and it is what you GRANT the key to: its evaluated
+tree holds the `android/` source, so a grant approves exactly the versions
+you name. Run it as a tool, with no arguments:
+
+    run sources/music-controller/<layer>/caos/android-app-signed
+
+The key is a caos secret in your store, bound to
+`com.example.musiccontroller`; nothing in this repo holds it. For the debug
+key your local builds already use, the keystore is
+`.android-home/debug.keystore` (the dev shell's `ANDROID_USER_HOME`), so a
+signed caos build installs over a local one. caos-android's README,
+"Signing", says how to write the key file. The secret's readers say which
+versions may sign:
+
+```text
+# <secrets-dir>/android-key-music-controller
+value:@=<path to the key file, relative to this one>
+# The newest 20 commits of a branch (push again after it moves):
+reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/android-app-signed
+# Or whatever is in one caos session, as an agent edits it:
+reader:@=sources/music-controller/<layer>/caos/android-app-signed session=<session id>
+```
+
+Without a grant that covers the version you run, it fails with "no key".
+Moving `caos/` to another caos-android commit changes the curry directory,
+so a branch grant needs a push for the commits that do it.
+
+The Android emulator (`scripts/emu-*`) needs `/dev/kvm` and stays local.
