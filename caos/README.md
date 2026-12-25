@@ -17,7 +17,7 @@ The APK jobs build `--offline`; only the dependency job downloads.
 `versionName` gets the hash caos-android's rules pass as `-PcaosInputHash`,
 since a job has no git checkout.
 
-The rules are pinned to one caos-android commit, written once per job (a
+The rules are pinned to one commit of caos-android's main, written once per job (a
 `.caos-expr` line cannot be wrapped or spliced): change every `rev=` under
 `caos/` together.
 
