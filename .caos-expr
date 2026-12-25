@@ -14,5 +14,5 @@
 # same way at `caos-pebble/`, from the one caos-pebble pin.
 # Nothing here builds anything: a job runs only when its path is evaluated,
 # e.g. eval-path caos/android-app or caos/pebble-app.
-T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=3f116a6efb374b51dd70d0046174947d134ca775&dir=rules --caos-pebble:@@=github:softmax-universe/caos-pebble?rev=fd890d659a98db79d564d8238db162138613d1a7&dir=rules
+T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=61bf9d34a47705d3f9a4b7badbd189f4600bcd7f&dir=rules --caos-pebble:@@=github:softmax-universe/caos-pebble?rev=2484f64859128de45520a309a865a7563216de3f&dir=rules
 run --base:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core/deep-deps --in=$T
