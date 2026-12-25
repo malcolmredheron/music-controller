@@ -1,4 +1,0 @@
-# pebble-tool and the Pebble SDK, installed by caos-pebble's rules/sdk (from
-# the root's caos-pebble mount). The one Pebble job that downloads; it re-runs
-# only when a version or the caos-pebble pin changes.
-run --base:@=DEEP-DEPS/sdk --version=4.44 --tool-version=5.5.1
