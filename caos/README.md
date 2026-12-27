@@ -30,12 +30,18 @@ one `rev=` in the root `.caos-expr`.
 
 From a caos session with this repo at `sources/music-controller/<layer>`:
 
-    eval-path sources/music-controller/<layer>/caos/android-app
+    run sources/music-controller/<layer>/caos/android-app
 
-returns the hash of a tree holding `app-debug.apk`, `build.log` and
-`timings.txt`; read them with caos' `ls`/`read` and `root=<hash>`. Same for
-`caos/android-testplayer`. To get an APK onto a phone, send it with caos'
-`sendme-export` and receive it with `sendme receive <ticket>`.
+returns `app-debug.apk` signed with the app's own key, and `signing.txt`
+(see Signing). It is a tool, not a job: `eval-path` only forms it. To get
+the APK onto a phone, send it with caos' `sendme-export` and receive it with
+`sendme receive <ticket>`.
+
+    eval-path sources/music-controller/<layer>/caos/android-app-unsigned
+
+returns the hash of the build itself: `app-debug.apk` with a throwaway key,
+`build.log` and `timings.txt`; read them with caos' `ls`/`read` and
+`root=<hash>`. Same for `caos/android-testplayer`.
 
 ## Signing
 
