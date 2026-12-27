@@ -69,9 +69,9 @@ versions may sign:
 # <secrets-dir>/android-key-music-controller
 value:@=<path to the key file, relative to this one>
 # The newest 20 commits of a branch (push again after it moves):
-reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/android-app-signed
+reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/android-app
 # Or whatever is in one caos session, as an agent edits it:
-reader:@=sources/music-controller/<layer>/caos/android-app-signed session=<session id>
+reader:@=sources/music-controller/<layer>/caos/android-app session=<session id>
 ```
 
 Without a grant that covers the version you run, it fails with "no key".
