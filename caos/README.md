@@ -12,8 +12,8 @@ when something it reads changes.
 | job | what it is | re-runs when |
 |---|---|---|
 | `android-gradle-deps` | `rules/gradle-files` on `android/`, then `rules/gradle-deps`: a Gradle home with everything the build downloads, and the work that depends only on that | a Gradle file or a manifest changes (a code edit re-runs the short gradle-files step, whose output does not change) |
-| `android-app` | `rules/apk`, module `app`: `app-debug.apk`, `build.log`, `timings.txt` | anything in `android/` changes |
-| `android-app-signed` | a tool, the directory you grant the signing key to: caos-android's `rules/sign` curried with `android-app`'s APK; returns `app-debug.apk` signed with the app's own key (see Signing) and `signing.txt` | `android-app` changes |
+| `android-app` | the APK to install. A tool, the directory you grant the signing key to: caos-android's `rules/sign` curried with `android-app-unsigned`'s APK; returns `app-debug.apk` signed with the app's own key (see Signing) and `signing.txt` | `android-app-unsigned` changes |
+| `android-app-unsigned` | `rules/apk`, module `app`: `app-debug.apk` signed with a throwaway debug key, `build.log`, `timings.txt`; the input to `android-app` | anything in `android/` changes |
 | `android-testplayer` | `rules/apk`, module `testplayer`: `testplayer-debug.apk`, `build.log`, `timings.txt` | anything in `android/` changes |
 
 The APK jobs build `--offline`; only the dependency job downloads.
