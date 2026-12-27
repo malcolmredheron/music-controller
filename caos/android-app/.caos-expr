@@ -1,6 +1,7 @@
 # The directory you GRANT the app's signing key to (caos/README.md,
 # "Signing"). It runs no code of its own: it curries caos-android's rules/sign
-# with `apk` bound to this tree's own build of android/app. Its evaluated tree
+# with `apk` bound to this tree's own build of android/app
+# (caos/android-app-unsigned). This is the APK to install. Its evaluated tree
 # holds everything it mounts, down to the android/ source, so a grant at a
 # branch's commits approves exactly those versions of the app, and a curried
 # arg cannot be bound again, so no caller can point it at another APK. The
