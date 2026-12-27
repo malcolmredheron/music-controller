@@ -45,14 +45,17 @@ returns the hash of the build itself: `app-debug.apk` with a throwaway key,
 
 ## Signing
 
-`android-app` is signed with a fresh debug key each time, so it does not
-install over an earlier install. `android-app-signed` re-signs it with the
-app's own key. It is a curry of caos-android's `rules/sign` with `apk` bound
-to `android-app`'s output, and it is what you GRANT the key to: its evaluated
-tree holds the `android/` source, so a grant approves exactly the versions
-you name. Run it as a tool, with no arguments:
+`rules/apk` signs with a fresh debug key each time, so
+`android-app-unsigned` does not install over an earlier install.
+`android-app` re-signs it with the app's own key. It is a curry of
+caos-android's `rules/sign` with `apk` bound to `android-app-unsigned`'s
+output, and it is what you GRANT the key to: its evaluated tree holds the
+`android/` source, so a grant approves exactly the versions you name.
+Building and signing stay separate so that the key reaches only
+`rules/sign`, never Gradle or the project's code. Run it as a tool, with no
+arguments:
 
-    run sources/music-controller/<layer>/caos/android-app-signed
+    run sources/music-controller/<layer>/caos/android-app
 
 The key is a caos secret in your store, bound to
 `com.example.musiccontroller`; nothing in this repo holds it. For the debug
