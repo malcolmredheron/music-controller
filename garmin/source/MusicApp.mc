@@ -129,7 +129,7 @@ function sendCommand(cmd as Number) as Void {
     Communications.transmit(cmd, null, new CommandListener());
 }
 
-// Brief tick confirming that a long-press registered.
+// Brief tick confirming a mode switch or a source switch.
 function buzz() as Void {
     if (Attention has :vibrate) {
         Attention.vibrate([new Attention.VibeProfile(50, 40)]);
