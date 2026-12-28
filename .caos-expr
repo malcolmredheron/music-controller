@@ -11,9 +11,11 @@
 # only in the evaluated tree: this is the one caos-android pin, and the jobs
 # reach the rules through `DEPS` lines such as `../../caos-android/apk apk`.
 # The Pebble rules, softmax-universe/caos-pebble's rules/, are mounted the
-# same way at `caos-pebble/`, from the one caos-pebble pin.
+# same way at `caos-pebble/`, from the one caos-pebble pin, and the Garmin
+# rules, softmax-universe/caos-garmin's rules/, at `caos-garmin/`.
 # Nothing here builds anything: a job runs only when its path is evaluated,
 # e.g. eval-path caos/android-app-unsigned or caos/pebble-app. caos/android-app,
-# the signed APK, is a tool: run it.
-T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=61bf9d34a47705d3f9a4b7badbd189f4600bcd7f&dir=rules --caos-pebble:@@=github:softmax-universe/caos-pebble?rev=2484f64859128de45520a309a865a7563216de3f&dir=rules
+# caos/garmin-app and caos/garmin-beta hold keys, so they are tools: run them.
+# (caos/android-app is the signed APK.)
+T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=61bf9d34a47705d3f9a4b7badbd189f4600bcd7f&dir=rules --caos-pebble:@@=github:softmax-universe/caos-pebble?rev=2484f64859128de45520a309a865a7563216de3f&dir=rules --caos-garmin:@@=github:softmax-universe/caos-garmin?rev=2e4636d3e3c0f77d2009beb79d6fc1ee561f8b91&dir=rules
 run --base:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core/deep-deps --in=$T
