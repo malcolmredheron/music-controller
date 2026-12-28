@@ -137,9 +137,9 @@ and fetch it with caos' `sendme-export`.
 
 ### The secret
 
-One caos secret holds the developer key, a Garmin sign-in for device
-files, and the store session. caos-garmin's `login` writes it, from the top
-of this repository on your own machine:
+One caos secret holds the developer key and the store session.
+caos-garmin's `login` writes it, from the top of this repository on your
+own machine:
 
 ```bash
 nix run github:softmax-universe/caos-garmin#login -- \
