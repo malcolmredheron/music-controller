@@ -110,18 +110,18 @@ class MusicView extends WatchUi.View {
             tri(dc, p[0], p[1], 1, u);
         }
 
-        // Up: previous, or louder while held.
+        // Up: louder in volume mode, else previous.
         p = at(w, h, ANGLE_UP);
-        if (_held == WatchUi.KEY_UP) {
+        if (_state.volumeMode) {
             speaker(dc, p[0], p[1], u, true);
         } else {
             dc.fillRectangle(p[0] - u * 3 / 4, p[1] - u * 3 / 4, u / 4 + 1, u * 3 / 2);
             tri(dc, p[0] + u / 8, p[1], -1, u * 3 / 4);
         }
 
-        // Down: next, or quieter while held.
+        // Down: quieter in volume mode, else next.
         p = at(w, h, ANGLE_DOWN);
-        if (_held == WatchUi.KEY_DOWN) {
+        if (_state.volumeMode) {
             speaker(dc, p[0], p[1], u, false);
         } else {
             tri(dc, p[0] - u / 8, p[1], 1, u * 3 / 4);
