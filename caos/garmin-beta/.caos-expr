@@ -8,5 +8,6 @@
 #
 # A directory you GRANT the Garmin secret to (caos/README.md, "Garmin"): it
 # needs the developer key and the store sign-in. caos caches a run on its inputs, so running it again on the
-# same garmin/ does not upload again.
-curry --base:@=DEEP-DEPS/store --project:@=DEEP-DEPS/garmin --app-id=17b6a010bbcf486fb466cd2619672a0e --store-id=e3d67655-4467-4dab-8376-4c0f32c9ff4f --name=music-beta
+# same garmin/ does not upload again. The watch shows the beta as
+# "Music Controller X.Y.Z", the version uploaded.
+curry --base:@=DEEP-DEPS/store --project:@=DEEP-DEPS/garmin --app-id=17b6a010bbcf486fb466cd2619672a0e --store-id=e3d67655-4467-4dab-8376-4c0f32c9ff4f --name=music-beta --version-in-name=true
