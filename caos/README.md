@@ -144,8 +144,6 @@ of this repository on your own machine:
 ```bash
 nix run github:softmax-universe/caos-garmin#login -- \
   --secrets-dir <your secrets directory> \
-  --reader 'git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-beta' \
-  --reader 'git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-app' \
   --store-curl .ciq-upload/curl.txt
 ```
 
