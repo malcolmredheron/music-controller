@@ -12,7 +12,6 @@ const BACKGROUND = Graphics.COLOR_BLACK;
 
 class MusicView extends WatchUi.View {
     private var _state as MusicState;
-    private var _held as Number? = null;  // key whose long-press (volume) is held
     private var _clockTimer as Timer.Timer = new Timer.Timer();
 
     // Button positions on the bezel, as angles in degrees anticlockwise from 3 o'clock
