@@ -17,5 +17,5 @@
 # e.g. eval-path caos/android-app-unsigned or caos/pebble-app. caos/android-app,
 # caos/garmin-app and caos/garmin-beta hold keys, so they are tools: run them.
 # (caos/android-app is the signed APK.)
-T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=61bf9d34a47705d3f9a4b7badbd189f4600bcd7f&dir=rules --caos-pebble:@@=github:softmax-universe/caos-pebble?rev=2484f64859128de45520a309a865a7563216de3f&dir=rules --caos-garmin:@@=github:softmax-universe/caos-garmin?rev=e5934ad62faa81babad67a1dc16bb9c7d0806cbd&dir=rules
+T=mount --in:@=. --caos-core:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core --caos-android:@@=github:softmax-universe/caos-android?rev=61bf9d34a47705d3f9a4b7badbd189f4600bcd7f&dir=rules --caos-pebble:@@=github:softmax-universe/caos-pebble?rev=2484f64859128de45520a309a865a7563216de3f&dir=rules --caos-garmin:@@=github:softmax-universe/caos-garmin?rev=a58d43e907bf2a530b96b13bf07bc52298a2fc1e&dir=rules
 run --base:@@=github:softmax-universe/caos?rev=0a3a064446d58faea652586a338049bb78a3b79b&dir=caos-core/deep-deps --in=$T
