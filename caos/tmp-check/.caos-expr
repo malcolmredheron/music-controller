@@ -1,0 +1,4 @@
+KEY=run --base:@=DEEP-DEPS/app/base --worker1:@=key.sh
+IQ=run --base:@=DEEP-DEPS/app --key=$KEY
+PRG=run --base:@=DEEP-DEPS/app --key=$KEY --device=fr965
+graft --iq:@=$IQ --prg:@=$PRG
