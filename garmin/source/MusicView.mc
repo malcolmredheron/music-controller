@@ -37,11 +37,6 @@ class MusicView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    function setHeld(key as Number?) as Void {
-        _held = key;
-        WatchUi.requestUpdate();
-    }
-
     function onUpdate(dc as Graphics.Dc) as Void {
         var w = dc.getWidth(), h = dc.getHeight();
         var cx = w / 2;
