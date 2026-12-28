@@ -77,7 +77,7 @@ class MusicApp extends Application.AudioContentProviderApp {
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var view = new MusicView(state);
-        return [view, new MusicDelegate(view, state)];
+        return [view, new MusicDelegate(state)];
     }
 
     // Phone -> watch: a dictionary with any subset of the state keys (see PROTOCOL.md).
