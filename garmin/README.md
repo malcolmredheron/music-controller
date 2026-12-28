@@ -8,14 +8,18 @@ watch: pick it as the watch's Music App, and the music hot key (a hold you assig
 Start) opens it, also during an activity. Because it offers no watch content, the system never starts its own
 player and always shows our "playback configuration" view, which is the phone remote.
 
-- Up = previous, Down = next, Start = play/pause (after 0.35 s, waiting for a second press)
+- Up / Down = previous / next in skip mode, volume up / down in volume mode (the icons
+  beside them show which)
+- Back = switch between skip mode and volume mode (short buzz); the app remembers the mode
+  the next time it opens
+- hold Back = leave the app (so does swiping right)
+- Start = play/pause (after 0.35 s, waiting for a second press)
 - double-press Start = switch source (short buzz)
-- hold Up / Down = volume up / down (speaker icon, short buzz)
-- Back exits
 
-Holding Start does nothing in the app: it's meant to be the hot key that opens it, and a
-Connect IQ app can't stop a hot key. Keep other hot keys off hold Up / Down, or they'll
-fire alongside the volume holds.
+The light button (top left) would be the natural mode switch, but the watch never passes it
+to an app, so Back does it. Holding Start does nothing in the app: it's meant to be the hot
+key that opens it, and a Connect IQ app can't stop a hot key. Holding Up or Down is the same
+as pressing it, so hot keys on those holds don't clash with the app.
 
 ## Build and simulate
 
