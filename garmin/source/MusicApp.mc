@@ -55,6 +55,7 @@ class MusicApp extends Application.AudioContentProviderApp {
     function initialize() {
         AudioContentProviderApp.initialize();
         gDemo = applyDemo(state);
+        state.volumeMode = loadMode();
     }
 
     function getContentDelegate(args as Application.PersistableType) as Media.ContentDelegate {
