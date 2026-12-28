@@ -1,0 +1,8 @@
+# The Garmin app as a tool: caos-garmin's rules/app (from the root's
+# caos-garmin mount) with garmin/ bound. Run it with device=fr965 for
+# music.prg to sideload, or with no arguments for music.iq. It is a directory
+# you GRANT the Garmin secret to (caos/README.md, "Garmin"): monkeyc signs
+# with the developer key as it compiles, and device files are downloaded
+# with your Garmin account. Its evaluated tree holds the garmin/ source, so a
+# grant approves exactly the versions you name.
+curry --base:@=DEEP-DEPS/app --project:@=DEEP-DEPS/garmin --name=music

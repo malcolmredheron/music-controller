@@ -1,0 +1,13 @@
+# The Connect IQ store beta, updated: caos-garmin's rules/store with garmin/
+# bound under the beta's app id, and the beta's store id. Run it with no
+# arguments: it builds music-beta.iq and uploads it as the beta's next
+# version, which reaches the watch through the Connect IQ phone app. The
+# ids are scripts/garmin-build's BETA_ID and BETA_STORE_ID (the beta is the
+# same app under its own id, which Garmin requires); both ids are in
+# android/.../GarminBridge.kt.
+#
+# A directory you GRANT the Garmin secret to (caos/README.md, "Garmin"): it
+# needs the developer key, the account that downloads device files, and the
+# store sign-in. caos caches a run on its inputs, so running it again on the
+# same garmin/ does not upload again.
+curry --base:@=DEEP-DEPS/store --project:@=DEEP-DEPS/garmin --app-id=17b6a010bbcf486fb466cd2619672a0e --store-id=e3d67655-4467-4dab-8376-4c0f32c9ff4f --name=music-beta
