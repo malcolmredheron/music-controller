@@ -148,9 +148,7 @@ nix run github:softmax-universe/caos-garmin#login -- \
 ```
 
 It reads `~/.Garmin/developer_key.der` (the key every earlier upload was
-signed with), asks you to accept Garmin's SDK agreement, opens Garmin's
-sign-in through connect-iq-sdk-manager (two-step sign-in works), and takes
-the store session from the request `scripts/ciq-upload cookies` reads
+signed with) and takes the store session from the request `scripts/ciq-upload cookies` reads
 (refresh `.ciq-upload/curl.txt` first if uploads say "signed out"). It
 writes `data/garmin.txt` and the spec `garmin` into the directory; then
 push it:
