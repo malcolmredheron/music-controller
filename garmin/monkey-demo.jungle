@@ -1,0 +1,3 @@
+# Like monkey.jungle, but starts with sample state (for simulator screenshots).
+project.manifest = manifest.xml
+base.excludeAnnotations = nodemo

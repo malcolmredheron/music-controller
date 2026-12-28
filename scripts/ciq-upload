@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Upload a Connect IQ package (.iq) as a new version of an app you own in the Connect IQ store.
+
+Garmin has no upload API, so this makes the same calls as the developer dashboard
+(apps.garmin.com/en-US/developer/dashboard). They are Garmin's internals and can change: every
+step checks the answer and stops with a plain message. Approach from Traceway's
+apps/garmin/tools/connectiq_store.py (MIT, github.com/NxT-Solutions/Traceway).
+
+  ciq-upload login              print a sign-in link (two-step sign-in is fine)
+  ciq-upload login URL          finish: URL is where the browser ended up (http://localhost:1/?ticket=...)
+  ciq-upload cookies < FILE     read a dashboard request copied from the browser ("Copy as cURL"),
+                                and keep its session; save it with wl-paste > FILE, not by pasting
+                                into a terminal (which cuts lines at 4095 characters)
+  ciq-upload apps               your uploaded apps: store id, name, latest version
+  ciq-upload upload FILE.iq --app STORE_ID [--version X.Y.Z]
+                                new version (default: the latest with its last number + 1)
+
+Without two-step sign-in, GARMIN_USERNAME and GARMIN_PASSWORD sign in directly.
+The store session is kept in $CIQ_UPLOAD_HOME (default .ciq-upload/ at the top of the repo, which
+git ignores: secrets, never committed).
+"""
+import http.cookiejar
+import json
+import os
+import re
+import shlex
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+STORE = "https://apps.garmin.com"
+API = STORE + "/api/ciq-developerservices"
+LOCALE = "en_US"  # as the dashboard sends it
+# Where the store wants Garmin's sign-in to send its ticket; the ticket is only good for this.
+SERVICE = STORE + "/api/auth/login?returnTo=%2Fen-US%2Fdeveloper%2Fdashboard"
+# Where the browser is sent after signing in: nothing listens, so the ticket stays unused in the
+# address bar for the person to copy.
+DEAD_END = "http://localhost:1/"
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) ciq-upload"
+HOME = os.environ.get("CIQ_UPLOAD_HOME") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), ".ciq-upload")
+COOKIES = os.path.join(HOME, "cookies.txt")
+# Headers copied from the browser's request (some sessions need more than cookies, e.g. a token).
+HEADERS = os.path.join(HOME, "headers.json")
+# Never replayed: describe the browser's own request, or would break ours.
+SKIP_HEADERS = {"cookie", "content-type", "content-length", "accept-encoding", "host", "connection",
+                "priority", "sentry-trace", "baggage"}
+
+
+class Fail(Exception):
+    pass
+
+
+class Store:
+    def __init__(self):
+        os.makedirs(HOME, mode=0o700, exist_ok=True)
+        self.jar = http.cookiejar.MozillaCookieJar(COOKIES)
+        if os.path.exists(COOKIES):
+            self.jar.load(ignore_discard=True, ignore_expires=True)
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+        self.plain = urllib.request.build_opener()
+        self.extra = {}
+        if os.path.exists(HEADERS):
+            with open(HEADERS) as f:
+                self.extra = json.load(f)
+
+    def save(self):
+        self.jar.save(ignore_discard=True, ignore_expires=True)
+        os.chmod(COOKIES, 0o600)
+        with open(HEADERS, "w") as f:
+            json.dump(self.extra, f)
+        os.chmod(HEADERS, 0o600)
+
+    def request(self, method, url, data=None, headers=None, expect=(200,)):
+        req = urllib.request.Request(url, data=data, method=method)
+        req.add_header("User-Agent", USER_AGENT)
+        opener = self.opener
+        if url.startswith(STORE):
+            for k, v in self.extra.items():
+                if not k.startswith("x-ciq-upload-"):  # our own notes, not headers
+                    req.add_header(k, v)
+            raw = self.extra.get("x-ciq-upload-cookie")
+            if raw:  # copied from the browser: sent exactly as copied, not rebuilt from a jar
+                req.add_header("Cookie", raw)
+                opener = self.plain
+        for k, v in (headers or {}).items():
+            req.add_header(k, v)
+        try:
+            with opener.open(req, timeout=120) as resp:
+                status, body = resp.status, resp.read()
+        except urllib.error.HTTPError as e:
+            status, body = e.code, e.read()
+        if status in (401, 403) and 401 not in expect:
+            raise Fail(f"The store refused ({status}): signed out? Run: ciq-upload cookies (see --help)."
+                       f" It said: {summary(body)}")
+        if status not in expect:
+            raise Fail(f"{method} {redact(url)} answered {status}: {summary(body)}")
+        return status, body
+
+    def json(self, method, url, payload=None, expect=(200,)):
+        data = None if payload is None else json.dumps(payload).encode()
+        headers = {"Accept": "application/json"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        _, body = self.request(method, url, data, headers, expect)
+        return json.loads(body) if body.strip() else None
+
+    # --- signing in -----------------------------------------------------------------
+
+    def exchange(self, ticket):
+        """Hand the store its ticket; it answers with its session cookies."""
+        self.request("GET", SERVICE + "&ticket=" + urllib.parse.quote(ticket), expect=(200, 302))
+        if not any(c.domain.lstrip(".").endswith("apps.garmin.com") for c in self.jar):
+            raise Fail("Garmin accepted the ticket, but the store gave no session (expired? sign in again).")
+        self.save()
+
+    def password_sign_in(self, username, password):
+        url = "https://sso.garmin.com/sso/signin?" + urllib.parse.urlencode(
+            {"service": SERVICE, "clientId": "APPS_LIBRARY", "embedWidget": "true"})
+        _, page = self.request("GET", url)
+        fields = {k.decode(): v.decode() for k, v in
+                  re.findall(rb'<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"', page)}
+        fields.update({"username": username, "password": password, "embed": "true"})
+        _, result = self.request("POST", url, urllib.parse.urlencode(fields).encode(),
+                                 {"Content-Type": "application/x-www-form-urlencoded",
+                                  "Origin": "https://sso.garmin.com"})
+        m = re.search(rb"ticket=([A-Za-z0-9-]+)", result)
+        if not m:
+            st = re.search(rb'var\s+status\s*=\s*"([^"]+)"', result)
+            raise Fail("Sign-in failed: " + (st.group(1).decode() if st else "no ticket")
+                       + ". With two-step sign-in, use: ciq-upload login")
+        self.exchange(m.group(1).decode())
+
+    # --- the dashboard's calls --------------------------------------------------------
+
+    def developer_ids(self):
+        if self.extra.get("x-ciq-upload-developer"):
+            return [self.extra["x-ciq-upload-developer"]]
+        me = self.json("GET", API + "/developers")
+        if not isinstance(me, dict):
+            raise Fail(f"The store did not say who is signed in ({type(me).__name__}).")
+        dev = me.get("developer") if isinstance(me.get("developer"), dict) else {}
+        ids = [v for v in list(dev.values()) + list(me.values()) if is_id(v)]
+        return list(dict.fromkeys(ids))
+
+    def apps(self):
+        """[(developer id, app dict)] for every app the signed-in developer has uploaded."""
+        found, refused = [], []
+        for dev in self.developer_ids():
+            status, body = self.request(
+                "GET", f"{API}/developers/{dev}/apps?" + urllib.parse.urlencode({"locale": LOCALE}),
+                expect=(200, 400, 401, 403, 404))
+            if status != 200:
+                refused.append(f"{status}: {summary(body)}")
+                continue
+            data = json.loads(body)
+            items = data if isinstance(data, list) else next(
+                (v for v in data.values() if isinstance(v, list)), []) if isinstance(data, dict) else []
+            found += [(dev, a) for a in items if isinstance(a, dict)]
+            return found
+        raise Fail("The store would not list your apps (signed out? Run: ciq-upload cookies). It said: "
+                   + " / ".join(refused or ["no developer id"]))
+
+    def find(self, store_id):
+        for dev, app in self.apps():
+            if store_id in (app.get("id"), app.get("appId"), app.get("storeAppId")):
+                return dev, app
+        raise Fail(f"None of your uploaded apps has store id {store_id}; see: ciq-upload apps")
+
+    def metadata(self, dev, store_id):
+        """The app's details as the dashboard's edit page reads them (they carry the version)."""
+        return self.json("GET", f"{API}/developers/{dev}/apps/{store_id}/metadata?isShadowApp=false")
+
+    def upload(self, dev, store_id, package, version):
+        with open(package, "rb") as f:
+            content = f.read()
+        query = urllib.parse.urlencode({"isNewAppVersion": "true", "appVersion": version, "appId": store_id})
+        body, boundary = multipart([("appBinaryFile", os.path.basename(package), "application/octet-stream", content)])
+        _, answer = self.request("POST", f"{API}/iqFiles/validate?{query}", body,
+                                 {"Content-Type": f"multipart/form-data; boundary={boundary}",
+                                  "Accept": "application/json"})
+        result = json.loads(answer) if answer.strip() else {}
+        temp = result.get("tempFileId") if isinstance(result, dict) else None
+        if not temp:
+            raise Fail(f"The store did not accept the package: {summary(answer)}")
+        self.json("POST", f"{API}/developers/{dev}/apps/{store_id}/version?"
+                  + urllib.parse.urlencode({"locale": LOCALE, "juniorAppUpdate": "false"}),
+                  {"tempFileId": temp, "appVersion": version}, expect=(200, 201, 204))
+
+
+def sign_in_link():
+    """Garmin's sign-in page, as the dashboard opens it, but ending at DEAD_END."""
+    q = {
+        "service": SERVICE, "source": DEAD_END, "clientId": "APPS_LIBRARY",
+        "redirectAfterAccountLoginUrl": DEAD_END, "redirectAfterAccountCreationUrl": DEAD_END,
+        "gauthHost": "https://sso.garmin.com/sso", "locale": "en", "id": "gauth-widget",
+        "embedWidget": "true", "consumeServiceTicket": "true", "createAccountShown": "false",
+        "rememberMeShown": "false", "displayNameShown": "false", "initialFocus": "true",
+        "showPassword": "true", "mfaRequired": "false", "performMFACheck": "false",
+    }
+    return "https://sso.garmin.com/sso/signin?" + urllib.parse.urlencode(q)
+
+
+def latest_version(app):
+    """The highest X.Y.Z anywhere in the app's record (its versions' field names vary)."""
+    found = re.findall(r'"(\d+)\.(\d+)\.(\d+)"', json.dumps(app))
+    return max((tuple(map(int, v)) for v in found), default=None)
+
+
+def is_id(v):
+    return isinstance(v, str) and re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", v) is not None
+
+
+def multipart(parts):
+    boundary = "ciq" + uuid.uuid4().hex
+    out = []
+    for name, filename, ctype, content in parts:
+        out += [f"--{boundary}\r\n".encode(),
+                f'Content-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'.encode(),
+                f"Content-Type: {ctype}\r\n\r\n".encode(), content, b"\r\n"]
+    out.append(f"--{boundary}--\r\n".encode())
+    return b"".join(out), boundary
+
+
+def summary(body):
+    text = body.decode(errors="replace") if isinstance(body, bytes) else str(body)
+    text = re.sub(r"(ticket|token|session|cookie)[=:]\S+", r"\1=…", text, flags=re.I)
+    return re.sub(r"\s+", " ", text)[:300]
+
+
+def redact(url):
+    return re.sub(r"ticket=[^&]+", "ticket=…", url)
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    store = Store()
+    cmd, args = argv[0], argv[1:]
+    if cmd == "login":
+        user, pw = os.environ.get("GARMIN_USERNAME"), os.environ.get("GARMIN_PASSWORD")
+        if args:
+            m = re.search(r"ticket=(ST-[A-Za-z0-9-]+)", args[0])
+            if not m:
+                raise Fail("That address has no ticket=ST-... in it.")
+            store.exchange(m.group(1))
+        elif user and pw:
+            store.password_sign_in(user, pw)
+        else:
+            print("Open this, sign in, and pass the address your browser ends up on (it won't load):")
+            print(sign_in_link())
+            return 0
+        print("Signed in to the Connect IQ store as developer", ", ".join(store.developer_ids()) or "?")
+        return 0
+    if cmd == "cookies":
+        text = sys.stdin.read()
+        # A terminal takes at most 4095 characters per pasted line: longer cookies arrive cut off.
+        try:
+            shlex.split(text)
+            cut = False
+        except ValueError:  # e.g. "No closing quotation"
+            cut = True
+        if cut or any(len(line) == 4095 for line in text.splitlines()):
+            raise Fail("That request looks cut off (a terminal paste stops at 4095 characters per"
+                       " line). Save it without the terminal, e.g.: wl-paste > .ciq-upload/curl.txt"
+                       " (or xclip -o -selection clipboard), then: ciq-upload cookies < .ciq-upload/curl.txt")
+        text = text.replace("\\\n", " ")
+        # "Copy as cURL (bash)": -H 'name: value' ... and -b 'a=b; c=d' (or $'...' when escaped).
+        headers, cookie = {}, None
+        for flag, dollar, a, b in re.findall(r"(-H|--header|-b|--cookie)\s+(?:(\$?)'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")", text):
+            value = a or b
+            if dollar:  # bash $'...': backslash escapes
+                value = value.encode("latin-1", "backslashreplace").decode("unicode_escape")
+            elif a:      # '...': only \' can occur, as '\''
+                value = value.replace("'\\''", "'")
+            if flag in ("-b", "--cookie"):
+                cookie = value
+            elif ":" in value:
+                name, _, v = value.partition(":")
+                if name.strip().lower() == "cookie":
+                    cookie = v.strip()
+                else:
+                    headers[name.strip()] = v.strip()
+        if cookie is None and "=" in text and "curl" not in text:
+            cookie = text.strip()  # a bare "a=b; c=d"
+        pairs = [p.strip().split("=", 1) for p in (cookie or "").split(";") if "=" in p]
+        print("cookies:", ", ".join(n for n, _ in pairs) or "none")
+        print("headers:", ", ".join(headers) or "none")
+        if not pairs and not headers:
+            raise Fail("Nothing usable in that; copy a request to apps.garmin.com with Copy as cURL (bash).")
+        store.jar.clear()
+        for name, value in pairs:
+            store.jar.set_cookie(http.cookiejar.Cookie(
+                0, name, value, None, False, "apps.garmin.com", True, False, "/", True, True,
+                None, False, None, None, {}))
+        store.extra = {k: v for k, v in headers.items() if k.lower() not in SKIP_HEADERS}
+        if cookie:
+            store.extra["x-ciq-upload-cookie"] = cookie
+        # The dashboard's own calls carry the developer id: /developers/<id>/apps...
+        dev = re.search(r"/developers/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", text)
+        if dev:
+            store.extra["x-ciq-upload-developer"] = dev.group(1)
+        apps = store.apps()  # checks the session works
+        store.save()
+        print("Signed in as developer", ", ".join(store.developer_ids()) or "?",
+              f"({len(apps)} uploaded apps)")
+        return 0
+    if cmd == "apps":
+        apps = store.apps()
+        if not apps:
+            print("No uploaded apps found.")
+        for dev, a in apps:
+            v = latest_version(store.metadata(dev, a.get("appId") or a.get("id")))
+            name = a.get("localizedAppName") or a.get("name") or a.get("appName") or next(
+                (x.get("name") for x in a.get("localizedAppModel", []) if isinstance(x, dict) and x.get("name")), "?")
+            print(a.get("appId") or a.get("id"), name, ".".join(map(str, v)) if v else "-",
+                  "beta" if a.get("betaApp") else "", a.get("status") or "")
+        if os.environ.get("CIQ_UPLOAD_DEBUG") and apps:
+            print(json.dumps(apps[0][1], indent=1)[:3000])
+        return 0
+    if cmd == "upload":
+        if not args or not args[0].endswith(".iq"):
+            raise Fail("usage: ciq-upload upload FILE.iq --app STORE_ID [--version X.Y.Z]")
+        package, opts = args[0], dict(zip(args[1::2], args[2::2]))
+        store_id = opts.get("--app") or os.environ.get("CIQ_STORE_APP")
+        if not store_id:
+            raise Fail("Which app? --app STORE_ID (see: ciq-upload apps)")
+        dev, app = store.find(store_id)
+        version = opts.get("--version")
+        if not version:
+            v = latest_version(store.metadata(dev, store_id))
+            version = f"{v[0]}.{v[1]}.{v[2] + 1}" if v else "1.0.0"
+        store.upload(dev, store_id, package, version)
+        print(f"Uploaded {os.path.basename(package)} as version {version}.")
+        return 0
+    raise Fail(f"Unknown command {cmd}; see: ciq-upload --help")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Fail as e:
+        print("ciq-upload:", e, file=sys.stderr)
+        sys.exit(1)

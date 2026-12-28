@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Build the Garmin app (in `nix develop .#garmin`), from anywhere in the repo.
+#   garmin-build          bin/music.prg       for sideloading over USB
+#   garmin-build beta     bin/music-beta.iq   for uploading to the Connect IQ store as a beta
+#   garmin-build beta --upload                 ...and upload it as the beta's next version
+#   garmin-build demo     bin/demo.prg        sample state, no phone (simulator screenshots)
+# The beta is the same app under its own id (Garmin requires a separate id for betas); its
+# manifest is generated from manifest.xml. Both ids are in android/.../GarminBridge.kt.
+set -euo pipefail
+cd "$(dirname "$0")/../garmin"
+BETA_ID=17b6a010bbcf486fb466cd2619672a0e
+# The beta's id in the Connect IQ store (not the manifest's), for scripts/ciq-upload.
+BETA_STORE_ID=e3d67655-4467-4dab-8376-4c0f32c9ff4f
+KEY=${GARMIN_KEY:-$HOME/.Garmin/developer_key.der}
+mkdir -p bin
+case ${1:-} in
+"")   monkeyc -f monkey.jungle -d fr965 -y "$KEY" -o bin/music.prg ;;
+demo) monkeyc -f monkey-demo.jungle -d fr965 -y "$KEY" -o bin/demo.prg ;;
+beta)
+  sed -E 's/(<iq:application id=")[0-9a-f]+"/\1'"$BETA_ID"'"/' manifest.xml >bin/manifest-beta.xml
+  grep -q "$BETA_ID" bin/manifest-beta.xml || { echo "could not set the beta id" >&2; exit 1; }
+  monkeyc -f monkey-beta.jungle -e -r -y "$KEY" -o bin/music-beta.iq
+  if [ "${2:-}" = --upload ]; then ../scripts/ciq-upload upload bin/music-beta.iq --app "$BETA_STORE_ID"; fi
+  ;;
+*) sed -n '2,8p' "$0"; exit 1 ;;
+esac

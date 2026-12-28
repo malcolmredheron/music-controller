@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Drive the Connect IQ simulator headlessly (in `nix develop .#garmin`).
+#   garmin-sim start              Xvfb + simulator (idempotent)
+#   garmin-sim run PRG [DEVICE]   load an app (default device fr965)
+#                                 music apps open in the system player; with MEDIA=config they
+#                                 open their playback configuration view (what the hot key shows)
+#                                 CONNECT=1: link to a tethered phone app (see garmin/README.md)
+#   garmin-sim connect            start the adb link to a tethered phone app (see garmin/README.md)
+#   garmin-sim shot FILE          screenshot of the watch screen only
+#   garmin-sim press KEY [MS]     press a button (enter|up|down|esc), held MS ms (default 100)
+#   garmin-sim stop
+set -euo pipefail
+DISP=${GARMIN_SIM_DISPLAY:-:77}
+DEVICE=${DEVICE:-fr965}
+STATE=${XDG_RUNTIME_DIR:-/tmp}/garmin-sim
+mkdir -p "$STATE"
+export DISPLAY=$DISP GDK_BACKEND=x11
+unset WAYLAND_DISPLAY  # never pop the simulator up on the real desktop
+
+win() { xdotool search --name 'CIQ Simulator' 2>/dev/null | head -1; }
+# The device image is drawn at the top-left of the window's client area, under the menu bar.
+MENU_H=24
+# With no phone attached, an app's first transmit pops up "There is no data connection".
+# Watch for it for up to $1 half-seconds; with UNTIL_ONE=1, stop after dismissing one.
+dismiss_errors() {
+  for _ in $(seq "${1:-6}"); do
+    sleep 0.5
+    for e in $(xdotool search --onlyvisible --name '^Error$' 2>/dev/null); do
+      xdotool windowactivate --sync "$e" key Return
+      [ "${UNTIL_ONE:-}" = 1 ] && return 0
+    done
+  done
+}
+devjson() { echo "${CIQ_HOME:-$HOME/.Garmin/ConnectIQ}/Devices/$DEVICE/simulator.json"; }
+
+case ${1:-} in
+start)
+  if ! xdotool getdisplaygeometry >/dev/null 2>&1; then
+    Xvfb "$DISP" -screen 0 1280x1000x24 >"$STATE/xvfb.log" 2>&1 &
+    echo $! >"$STATE/xvfb.pid"
+    sleep 1
+    openbox >"$STATE/wm.log" 2>&1 &  # without a window manager, dialogs ignore input
+    echo $! >"$STATE/wm.pid"
+  fi
+  if [ -z "$(win)" ]; then
+    simulator >"$STATE/sim.log" 2>&1 &
+    echo $! >"$STATE/sim.pid"
+    for _ in $(seq 30); do [ -n "$(win)" ] && break; sleep 0.5; done
+  fi
+  [ -n "$(win)" ] || { echo "simulator did not start; see $STATE/sim.log" >&2; exit 1; }
+  ;;
+run)
+  # Replacing a running app wedges the simulator on its loading screen, so restart it.
+  # (monkeydo stays attached to the app, printing its output, until the simulator goes.)
+  [ -f "$STATE/sim.pid" ] && kill "$(cat "$STATE/sim.pid")" 2>/dev/null && sleep 1
+  rm -f "$STATE/sim.pid"
+  "$0" start
+  # Connect before the app loads, so its first transmit doesn't raise the no-connection dialog.
+  if [ "${CONNECT:-}" = 1 ]; then "$0" connect; fi
+  launch() {
+    [ -f "$STATE/monkeydo.pid" ] && pkill -P "$(cat "$STATE/monkeydo.pid")" 2>/dev/null || true
+    setsid monkeydo "$2" "${3:-$DEVICE}" >"$STATE/monkeydo.log" 2>&1 &
+    echo $! >"$STATE/monkeydo.pid"
+    # The title gains the device name once the app is loaded.
+    for _ in $(seq 60); do
+      xdotool getwindowname "$(win)" | grep -q ' - ' && break
+      sleep 0.5
+    done
+    dismiss_errors 16  # a dialog left open while we use the menus crashes the simulator
+  }
+  launch "$@"
+  if [ "${MEDIA:-}" = config ]; then
+    # Settings > Media Mode > Playback Configuration (greyed out until a device is loaded, reset
+    # by every simulator start); it applies at launch, so File > Kill App and launch again.
+    w=$(win)
+    xdotool windowactivate --sync "$w"
+    xdotool mousemove --window "$w" 80 12 click 1
+    sleep 1
+    xdotool key Down Down Down Down Right
+    sleep 0.7
+    xdotool key Down Down Return
+    sleep 0.5
+    xdotool key ctrl+a
+    sleep 2
+    launch "$@"
+  fi
+  # The first key after a focus change or click loses its release (a press reads as a hold).
+  xdotool windowactivate --sync "$(win)"
+  xdotool key shift
+  ;;
+connect)
+  w=$(win)
+  xdotool windowactivate --sync "$w"
+  xdotool mousemove --window "$w" 365 12 click 1   # "adb Connection" menu
+  sleep 1
+  xdotool mousemove --window "$w" 355 36 click 1   # "Start"
+  sleep 1
+  xdotool key shift  # after a click, the first key loses its release; spend it here
+  ;;
+shot)
+  w=$(win)
+  # The watch display's rectangle inside the device image, from the device's simulator.json.
+  read -r dx dy dw dh < <(python3 -c 'import json,sys; l=json.load(open(sys.argv[1]))["display"]["location"]; print(l["x"],l["y"],l["width"],l["height"])' "$(devjson)")
+  import -window "$w" "$STATE/full.png"
+  magick "$STATE/full.png" -crop "${dw}x${dh}+${dx}+$((MENU_H + dy))" +repage "$2"
+  ;;
+press)
+  # Keyboard, not clicks on the device image: the simulator maps Up/Down/Return/Escape to the buttons.
+  case $2 in enter) k=Return ;; up) k=Up ;; down) k=Down ;; esc) k=Escape ;; *) echo "key: enter|up|down|esc" >&2; exit 1 ;; esac
+  xdotool windowactivate --sync "$(win)"
+  xdotool keydown "$k"
+  sleep "$(python3 -c "print(${3:-100}/1000)")"
+  xdotool keyup "$k"
+  ;;
+stop)
+  [ -f "$STATE/monkeydo.pid" ] && pkill -P "$(cat "$STATE/monkeydo.pid")" 2>/dev/null || true
+  for p in sim wm xvfb monkeydo; do [ -f "$STATE/$p.pid" ] && kill "$(cat "$STATE/$p.pid")" 2>/dev/null; rm -f "$STATE/$p.pid"; done
+  ;;
+*) sed -n '2,9p' "$0"; exit 1 ;;
+esac

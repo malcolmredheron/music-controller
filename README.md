@@ -1,14 +1,18 @@
 # music-controller
 
-Android media controller (like the lock-screen player) plus a Pebble watch companion.
+Android media controller (like the lock-screen player) plus Pebble and Garmin watch companions.
 
 - `android/app` – the phone app; `android/testplayer` – fake media sources for the emulator
 - `watch/` – Pebble C app; protocol in `watch/PROTOCOL.md`
-- `scripts/` – `emu-start`, `emu-install`, `emu-shot` (Android emulator, needs /dev/kvm); `pebble-setup`
+- `garmin/` – Garmin Connect IQ app (Forerunner 965); see `garmin/README.md`
+- `scripts/` – `emu-start`, `emu-install`, `emu-shot` (Android emulator, needs /dev/kvm); `pebble-setup`; `garmin-build`, `garmin-sim`
 
 ## Android
     nix develop
     emu-start && emu-install && emu-shot shot.png
+
+## Garmin
+    nix develop .#garmin              # see garmin/README.md
 
 ## Pebble
     nix develop .#pebble

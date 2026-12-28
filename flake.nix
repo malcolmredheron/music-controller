@@ -39,6 +39,14 @@
           stdenv.cc.cc.lib libepoxy libxkbcommon libGL alsa-lib libpulseaudio
           libffi pcre2 libgbm openssl
         ]);
+
+        # Garmin Connect IQ: the SDK + device files are one pinned tree (see garmin/README.md);
+        # its simulator is a prebuilt GTK/WebKit binary, run through nix-ld with these libs.
+        garminLibs = pkgs.lib.makeLibraryPath (with pkgs; [
+          atk cairo expat fontconfig freetype gtk3 gdk-pixbuf glib webkitgtk_4_1 libjpeg8
+          pango libpng libsecret libsm libsoup_3 stdenv.cc.cc.lib systemd libusb1
+          libx11 libxext libxkbcommon libxxf86vm zlib libGL
+        ]);
       in {
         devShells.default = pkgs.mkShell {
           packages = [
@@ -65,7 +73,18 @@
           '';
         };
 
-        devShells.pebble = pkgs.mkShellNoCC { # no CC: waf must use the SDK arm toolchain
+        devShells.garmin = pkgs.mkShellNoCC {
+          packages = [ pkgs.jdk17 pkgs.xvfb pkgs.openbox pkgs.xdotool pkgs.imagemagick ];
+          LD_LIBRARY_PATH = garminLibs;
+          shellHook = ''
+            export CIQ_HOME="''${CIQ_HOME:-$HOME/.Garmin/ConnectIQ}"
+            sdk=$(ls -d "$CIQ_HOME"/Sdks/connectiq-sdk-lin-* 2>/dev/null | sort | tail -1)
+            if [ -n "$sdk" ]; then export PATH="$sdk/bin:$PATH"; else echo "no Connect IQ SDK in $CIQ_HOME/Sdks"; fi
+            export PATH="$PWD/scripts:$PATH"
+          '';
+        };
+
+        devShells.pebble =pkgs.mkShellNoCC { # no CC: waf must use the SDK arm toolchain
           packages = [ pkgs.uv pkgs.python313 pkgs.nodejs pkgs.android-tools ];
           LD_LIBRARY_PATH = pebbleLibs;
           shellHook = ''

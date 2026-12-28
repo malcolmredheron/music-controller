@@ -13,3 +13,5 @@ target/
 /tmp/
 /watch/node_modules/
 .pebble-home/
+/garmin/bin/
+/.ciq-upload/

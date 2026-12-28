@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <!-- id must match GarminBridge.kt on the phone. A music app ("audio content provider"), so it can
+         be picked as the watch's Music App and opened from the music hot key, even mid-activity. -->
+    <iq:application id="5095256457c1437ca07e4edae9ea881c" type="audio-content-provider-app" name="@Strings.AppName"
+        entry="MusicApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
+        <iq:products>
+            <iq:product id="fr965"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="Communications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>
