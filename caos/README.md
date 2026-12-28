@@ -2,9 +2,11 @@
 
 The Android build as caos jobs, using the generic rules in
 [softmax-universe/caos-android](https://github.com/softmax-universe/caos-android),
-and the Pebble build, using those in
+the Pebble build, using those in
 [softmax-universe/caos-pebble](https://github.com/softmax-universe/caos-pebble)
-(see Pebble, below).
+(see Pebble, below), and the Garmin build and store upload, using those in
+[softmax-universe/caos-garmin](https://github.com/softmax-universe/caos-garmin)
+(see Garmin, below).
 Each job is a directory with a `.caos-expr`; caos runs a job when its path is
 evaluated and caches the result on the job's inputs, so a job re-runs only
 when something it reads changes.
@@ -98,3 +100,88 @@ returns the hash of a tree holding the `.pbw`. To get it onto a watch, send
 it with caos' `sendme-export`, receive it on a computer with
 `sendme receive <ticket>`, and install it with `pebble install`. The Pebble
 emulator (`pebble install --emulator`) stays local.
+
+## Garmin
+
+The Connect IQ app in `garmin/` builds with the rules in
+[softmax-universe/caos-garmin](https://github.com/softmax-universe/caos-garmin),
+mounted by the root `.caos-expr` at `caos-garmin/` (its `rules/`) from one
+pinned commit, as caos-android's are. The SDK (Connect IQ 9.3.1) and every
+device's files come with that commit, as one tarball caos holds by hash
+(caos-garmin's `sdks/`), so builds never sign in to Garmin.
+
+Both Garmin directories are tools, not jobs, because they hold keys:
+`monkeyc` signs with your developer key as it compiles, and the upload
+signs in to the store. Run them; `eval-path` only forms them.
+
+| tool | what it does |
+|---|---|
+| `garmin-app` | caos-garmin's `rules/app` on `garmin/`: with `device=fr965`, `music.prg` to sideload; with no arguments, `music.iq`. Also `build.log`, `timings.txt` |
+| `garmin-beta` | caos-garmin's `rules/store` on `garmin/`, under the beta's app id: builds `music-beta.iq` and uploads it as the next version of the Connect IQ store beta (`scripts/garmin-build`'s `BETA_ID` and `BETA_STORE_ID`), named on the watch with that version ("Music Controller 1.0.12"). Returns it with `upload.txt`, the version uploaded |
+
+### Getting a change onto the watch
+
+Edit `garmin/` in a caos session, then:
+
+    run sources/music-controller/<layer>/caos/garmin-beta
+
+The Connect IQ phone app installs the new version on the watch when it
+next syncs (usually quickly, sometimes hours), as with
+`garmin-build beta --upload`. caos caches a run on its inputs, so running it
+again on the same `garmin/` does not upload again; any change to `garmin/`
+uploads the next version. For a `.prg` to sideload instead:
+
+    run sources/music-controller/<layer>/caos/garmin-app {device: fr965}
+
+and fetch it with caos' `sendme-export`.
+
+### The secret
+
+One caos secret holds the developer key and the store session.
+caos-garmin's `login` writes it, from the top of this repository on your
+own machine:
+
+```bash
+nix run github:softmax-universe/caos-garmin#login -- \
+  --secrets-dir <your secrets directory> \
+  --store-curl .ciq-upload/curl.txt
+```
+
+It reads `~/.Garmin/developer_key.der` (the key every earlier upload was
+signed with) and takes the store session from the request `scripts/ciq-upload cookies` reads
+(refresh `.ciq-upload/curl.txt` first if uploads say "signed out"). It
+writes `data/garmin.txt` and the spec `garmin` into the directory; then
+push it:
+
+```bash
+caos-cli secrets-push --dir=<your secrets directory> --server=<your caos server>
+```
+
+It grants the secret to `caos/garmin-beta` and `caos/garmin-app` on
+master's newest 20 commits (`login` knows them). For "change the app in
+caos and get it on the watch", also grant the tools in the caos session
+doing the work, which covers every edit there: add these lines to the spec
+by hand (`login` keeps them when run again), and push:
+
+```text
+reader:@=sources/music-controller/<layer>/caos/garmin-beta session=<session id>
+reader:@=sources/music-controller/<layer>/caos/garmin-app session=<session id>
+```
+
+Every two weeks or so, when the store session lapses, save a fresh
+`.ciq-upload/curl.txt` and renew only that field:
+
+```bash
+nix run github:softmax-universe/caos-garmin#login -- \
+  --secrets-dir <your secrets directory> --store-curl .ciq-upload/curl.txt
+```
+
+Push again after each. Without a grant that covers the version you run,
+the tools fail with "no developer key" or "no store sign-in". A watch
+released after the SDK was packed fails by name: pack a new one
+(caos-garmin's `sdks/README.md`). A branch grant does not follow the branch, so push again after
+master moves; moving `caos/` to another caos-garmin commit changes the curry
+directories too.
+
+The local route (`nix develop .#garmin`, `garmin-build`) is unchanged and
+does the same; `garmin/README.md` describes it. The simulator stays local.

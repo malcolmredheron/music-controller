@@ -59,6 +59,7 @@ under the id in `scripts/garmin-build`; the phone talks to both ids.
    lists it). Install it from the Connect IQ phone app; pick it as the watch's Music App.
 2. Every update after that: `garmin-build beta --upload` builds and uploads the next version
    (`scripts/ciq-upload`, which makes the dashboard's own calls: Garmin has no upload API).
+   Or from caos, with no local SDK: run `caos/garmin-beta` (`caos/README.md`, "Garmin").
 
 `ciq-upload` needs the dashboard session from your browser: on the dashboard's Uploaded
 Apps page, developer tools, Network, the `…/developers/<id>/apps` request, Copy as cURL
