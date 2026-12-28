@@ -18,7 +18,7 @@ const CMD_VOL_UP = 4;
 const CMD_VOL_DOWN = 5;
 const CMD_NEXT_SOURCE = 6;
 
-const LONG_PRESS_MS = 800; // hold time for volume
+const LONG_PRESS_MS = 800; // hold time for leaving with Back
 const DOUBLE_PRESS_MS = 350; // a second Start press within this switches source
 
 var gDemo as Boolean = false; // demo build: sample state, no phone
@@ -30,6 +30,20 @@ class MusicState {
     var title as String = "Waiting for phone...";  // until the first state arrives
     var playing as Boolean = false;
     var volume as Number = -1;
+    // Watch-side: Up/Down press for volume (true) or skip (false). Kept in Storage, so it
+    // survives leaving the app.
+    var volumeMode as Boolean = false;
+}
+
+const MODE_KEY = "volumeMode";
+
+function loadMode() as Boolean {
+    var v = Application.Storage.getValue(MODE_KEY);
+    return v instanceof Boolean ? v : false;
+}
+
+function saveMode(volume as Boolean) as Void {
+    Application.Storage.setValue(MODE_KEY, volume);
 }
 
 // A music app that never plays anything on the watch: it offers no content, so the system never
@@ -41,6 +55,7 @@ class MusicApp extends Application.AudioContentProviderApp {
     function initialize() {
         AudioContentProviderApp.initialize();
         gDemo = applyDemo(state);
+        state.volumeMode = loadMode();
     }
 
     function getContentDelegate(args as Application.PersistableType) as Media.ContentDelegate {
@@ -62,7 +77,7 @@ class MusicApp extends Application.AudioContentProviderApp {
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var view = new MusicView(state);
-        return [view, new MusicDelegate(view)];
+        return [view, new MusicDelegate(state)];
     }
 
     // Phone -> watch: a dictionary with any subset of the state keys (see PROTOCOL.md).
@@ -114,7 +129,7 @@ function sendCommand(cmd as Number) as Void {
     Communications.transmit(cmd, null, new CommandListener());
 }
 
-// Brief tick confirming that a long-press registered.
+// Brief tick confirming a mode switch or a source switch.
 function buzz() as Void {
     if (Attention has :vibrate) {
         Attention.vibrate([new Attention.VibeProfile(50, 40)]);
