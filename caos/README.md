@@ -159,16 +159,15 @@ push it:
 caos-cli secrets-push --dir=<your secrets directory> --server=<your caos server>
 ```
 
-The two readers grant the tools on master's newest 20 commits. For "change
-the app in caos and get it on the watch", also grant the tools in the caos
-session doing the work, which covers every edit there (one push per
-session):
+It grants the secret to `caos/garmin-beta` and `caos/garmin-app` on
+master's newest 20 commits (`login` knows them). For "change the app in
+caos and get it on the watch", also grant the tools in the caos session
+doing the work, which covers every edit there: add these lines to the spec
+by hand (`login` keeps them when run again), and push:
 
-```bash
-nix run github:softmax-universe/caos-garmin#login -- \
-  --secrets-dir <your secrets directory> --skip-device-login \
-  --session-reader <session id> sources/music-controller/<layer>/caos/garmin-beta \
-  --session-reader <session id> sources/music-controller/<layer>/caos/garmin-app
+```text
+reader:@=sources/music-controller/<layer>/caos/garmin-beta session=<session id>
+reader:@=sources/music-controller/<layer>/caos/garmin-app session=<session id>
 ```
 
 Every two weeks or so, when the store session lapses, save a fresh
