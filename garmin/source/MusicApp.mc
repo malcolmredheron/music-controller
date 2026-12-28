@@ -18,7 +18,7 @@ const CMD_VOL_UP = 4;
 const CMD_VOL_DOWN = 5;
 const CMD_NEXT_SOURCE = 6;
 
-const LONG_PRESS_MS = 800; // hold time for volume
+const LONG_PRESS_MS = 800; // hold time for leaving with Back
 const DOUBLE_PRESS_MS = 350; // a second Start press within this switches source
 
 var gDemo as Boolean = false; // demo build: sample state, no phone
