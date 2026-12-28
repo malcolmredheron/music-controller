@@ -100,3 +100,82 @@ returns the hash of a tree holding the `.pbw`. To get it onto a watch, send
 it with caos' `sendme-export`, receive it on a computer with
 `sendme receive <ticket>`, and install it with `pebble install`. The Pebble
 emulator (`pebble install --emulator`) stays local.
+
+## Garmin
+
+The Connect IQ app in `garmin/` builds with the rules in
+[softmax-universe/caos-garmin](https://github.com/softmax-universe/caos-garmin),
+mounted by the root `.caos-expr` at `caos-garmin/` (its `rules/`) from one
+pinned commit, as caos-android's are. The SDK (Connect IQ 9.3.1) comes with
+that commit.
+
+Both Garmin directories are tools, not jobs, because they hold keys:
+`monkeyc` signs with your developer key as it compiles, Garmin serves
+device files only to a signed-in account, and the upload signs in to the
+store. Run them; `eval-path` only forms them.
+
+| tool | what it does |
+|---|---|
+| `garmin-app` | caos-garmin's `rules/app` on `garmin/`: with `device=fr965`, `music.prg` to sideload; with no arguments, `music.iq`. Also `build.log`, `timings.txt` |
+| `garmin-beta` | caos-garmin's `rules/store` on `garmin/`, under the beta's app id: builds `music-beta.iq` and uploads it as the next version of the Connect IQ store beta (`scripts/garmin-build`'s `BETA_ID` and `BETA_STORE_ID`). Returns it with `upload.txt`, the version uploaded |
+
+### Getting a change onto the watch
+
+Edit `garmin/` in a caos session, then:
+
+    run sources/music-controller/<layer>/caos/garmin-beta
+
+The Connect IQ phone app installs the new version on the watch when it
+next syncs (usually quickly, sometimes hours), as with
+`garmin-build beta --upload`. caos caches a run on its inputs, so running it
+again on the same `garmin/` does not upload again; any change to `garmin/`
+uploads the next version. For a `.prg` to sideload instead:
+
+    run sources/music-controller/<layer>/caos/garmin-app {device: fr965}
+
+and fetch it with caos' `sendme-export`.
+
+### The secret
+
+One caos secret holds everything, as `key=value` lines (caos-garmin's
+README, "Secrets", lists every field). For this app:
+
+```bash
+{
+  echo "developer-key-base64=$(base64 -w0 ~/.Garmin/developer_key.der)"
+  # Device files: your Garmin account, if it has no two-step sign-in ...
+  echo "garmin-username=<you@example.com>"
+  echo "garmin-password=<password>"
+  # ... or else the SDK manager's token, after connect-iq-sdk-manager login here:
+  # echo "sdk-manager-token-base64=$(base64 -w0 ~/.Garmin/ConnectIQ/token.json)"
+  # The store: the account above, or else the request scripts/ciq-upload reads
+  # (lasts about two weeks, as there):
+  # echo "store-curl-base64=$(base64 -w0 < .ciq-upload/curl.txt)"
+} > <keys-dir>/garmin-music-controller.txt
+chmod 600 <keys-dir>/garmin-music-controller.txt
+```
+
+The developer key must be the one every earlier upload was signed with.
+Grant the secret to the two tool directories:
+
+```text
+# <secrets-dir>/garmin-music-controller
+value:@=../<keys-dir>/garmin-music-controller.txt
+# The newest 20 commits of master (push again after it moves):
+reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-beta
+reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-app
+# Or whatever is in one caos session, as an agent edits it:
+reader:@=sources/music-controller/<layer>/caos/garmin-beta session=<session id>
+reader:@=sources/music-controller/<layer>/caos/garmin-app session=<session id>
+```
+
+then `caos-cli secrets-push --dir=<secrets-dir> --server=<server>`. A
+session reader covers every edit an agent makes in that session, so it is
+the one to add for "change the app in caos and get it on the watch"; it
+needs a push per session. Without a grant that covers the version you run,
+the tools fail with "no developer key", "no device files" or "no store
+sign-in". Moving `caos/` to another caos-garmin commit changes the curry
+directories, so a branch grant needs a push for the commits that do it.
+
+The local route (`nix develop .#garmin`, `garmin-build`) is unchanged and
+does the same; `garmin/README.md` describes it. The simulator stays local.
