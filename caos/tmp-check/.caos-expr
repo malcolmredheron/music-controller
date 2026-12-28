@@ -1,4 +1,4 @@
-KEY=run --base:@=DEEP-DEPS/app/base --worker1:@=key.sh
+KEY=run --base:@@=github:softmax-universe/caos-garmin?rev=7db5eadad7f8c98d0b3f00cbeb80d32492c2037a&dir=images/garmin --worker1:@=key.sh
 IQ=run --base:@=DEEP-DEPS/app --key=$KEY
 PRG=run --base:@=DEEP-DEPS/app --key=$KEY --device=fr965
 graft --iq:@=$IQ --prg:@=$PRG
