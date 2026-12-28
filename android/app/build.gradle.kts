@@ -22,13 +22,15 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1-$gitVersion"
+        // -Pgarmin.tethered=true: talk to the Connect IQ simulator over adb instead of a real watch.
+        buildConfigField("boolean", "GARMIN_TETHERED", (findProperty("garmin.tethered") == "true").toString())
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {
@@ -40,4 +42,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.getpebble:pebblekit:4.0.1")
+    implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
 }

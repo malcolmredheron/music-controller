@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only the Connect IQ simulator link (-Pgarmin.tethered=true) uses it: a local socket. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Lets us see other apps' media sessions once notification access is granted. -->
     <queries>
         <!-- Needed to bind to the text-to-speech engine on Android 11+. -->

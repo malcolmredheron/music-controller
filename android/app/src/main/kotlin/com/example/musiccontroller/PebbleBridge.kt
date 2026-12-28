@@ -27,14 +27,6 @@ object PebbleBridge {
     private const val KEY_POSITION = 10006
     private const val KEY_DURATION = 10007
 
-    private const val CMD_REFRESH = 0
-    private const val CMD_PLAY_PAUSE = 1
-    private const val CMD_NEXT = 2
-    private const val CMD_PREV = 3
-    private const val CMD_VOL_UP = 4
-    private const val CMD_VOL_DOWN = 5
-    private const val CMD_NEXT_SOURCE = 6
-
     private var registered = false
     private var lastSent: PebbleDictionary? = null
     // What the watch believes about position: it ticks once a second while playing.
@@ -58,24 +50,11 @@ object PebbleBridge {
                 runCatching {
                     val data = PebbleDictionary.fromJson(intent.getStringExtra(Constants.MSG_DATA) ?: return)
                     // The watch sends COMMAND as uint8; getInteger() rejects unsigned values.
-                    handle(c, data.getUnsignedIntegerAsLong(KEY_COMMAND)?.toInt() ?: return)
+                    val cmd = data.getUnsignedIntegerAsLong(KEY_COMMAND)?.toInt() ?: return
+                    WatchCommands.handle(cmd) { lastSent = null; push(c, MediaRepository.state.value) }
                 }.onFailure { android.util.Log.w("PebbleBridge", "bad message", it) }
             }
         }, IntentFilter(Constants.INTENT_APP_RECEIVE), Context.RECEIVER_EXPORTED)
-    }
-
-    private fun handle(c: Context, cmd: Int) {
-        when (cmd) {
-            CMD_REFRESH -> { lastSent = null; push(c, MediaRepository.state.value) }
-            CMD_PLAY_PAUSE -> MediaRepository.selected()?.let {
-                if (it.isPlaying) MediaRepository.pause(it.id) else MediaRepository.play(it.id)
-            }
-            CMD_NEXT -> MediaRepository.selected()?.let { MediaRepository.next(it.id) }
-            CMD_PREV -> MediaRepository.selected()?.let { MediaRepository.prev(it.id) }
-            CMD_VOL_UP -> MediaRepository.adjustVolume(+1)
-            CMD_VOL_DOWN -> MediaRepository.adjustVolume(-1)
-            CMD_NEXT_SOURCE -> MediaRepository.cycleSource()
-        }
     }
 
     /** Send the current state to the watch if it changed since the last push. */

@@ -77,6 +77,7 @@ object MediaRepository {
         if (started) return
         started = true
         PebbleBridge.start(context)
+        GarminBridge.start(context)
         appContext = context.applicationContext
         initTts()
         knownPackages += appContext.getSharedPreferences("known_apps", Context.MODE_PRIVATE)
@@ -195,6 +196,7 @@ object MediaRepository {
             playEpoch = playEpoch,
         )
         PebbleBridge.push(appContext, _state.value)
+        GarminBridge.push(appContext, _state.value)
     }
 
     // --- Commands -------------------------------------------------------
