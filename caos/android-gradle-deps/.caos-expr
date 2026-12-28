@@ -1,0 +1,7 @@
+# Gradle's dependencies for android/, built by caos-android's rules: the
+# project cut down to its Gradle files, then a Gradle home with everything
+# they resolve. Shared by both APK jobs. Re-runs only when a Gradle file or a
+# manifest changes: a code edit changes gradle-files' input, not its output.
+# The rules come from the root's caos-android mount (DEPS).
+FILES=run --base:@=DEEP-DEPS/gradle-files --project:@=DEEP-DEPS/android
+run --base:@=DEEP-DEPS/gradle-deps --project=$FILES
