@@ -1,7 +1,7 @@
 # Garmin watch app (Connect IQ)
 
-Same controls as the Pebble app, for the Forerunner 965 (other round 5-button watches
-should only need adding to `manifest.xml`).
+The phone remote for the Forerunner 965 (other round 5-button watches should only need
+adding to `manifest.xml`).
 
 It is a Connect IQ *music app* (audio content provider) that never plays anything on the
 watch: pick it as the watch's Music App, and the music hot key (a hold you assign, e.g. hold
