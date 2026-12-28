@@ -173,12 +173,13 @@ Every two weeks or so, when the store session lapses, save a fresh
 
 ```bash
 nix run github:softmax-universe/caos-garmin#login -- \
-  --secrets-dir <your secrets directory> --skip-device-login --store-curl .ciq-upload/curl.txt
+  --secrets-dir <your secrets directory> --store-curl .ciq-upload/curl.txt
 ```
 
 Push again after each. Without a grant that covers the version you run,
-the tools fail with "no developer key", "no device files" or "no store
-sign-in". A branch grant does not follow the branch, so push again after
+the tools fail with "no developer key" or "no store sign-in". A watch
+released after the SDK was packed fails by name: pack a new one
+(caos-garmin's `sdks/README.md`). A branch grant does not follow the branch, so push again after
 master moves; moving `caos/` to another caos-garmin commit changes the curry
 directories too.
 
