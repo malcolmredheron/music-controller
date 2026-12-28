@@ -106,13 +106,13 @@ emulator (`pebble install --emulator`) stays local.
 The Connect IQ app in `garmin/` builds with the rules in
 [softmax-universe/caos-garmin](https://github.com/softmax-universe/caos-garmin),
 mounted by the root `.caos-expr` at `caos-garmin/` (its `rules/`) from one
-pinned commit, as caos-android's are. The SDK (Connect IQ 9.3.1) comes with
-that commit.
+pinned commit, as caos-android's are. The SDK (Connect IQ 9.3.1) and every
+device's files come with that commit, as one tarball caos holds by hash
+(caos-garmin's `sdks/`), so builds never sign in to Garmin.
 
 Both Garmin directories are tools, not jobs, because they hold keys:
-`monkeyc` signs with your developer key as it compiles, Garmin serves
-device files only to a signed-in account, and the upload signs in to the
-store. Run them; `eval-path` only forms them.
+`monkeyc` signs with your developer key as it compiles, and the upload
+signs in to the store. Run them; `eval-path` only forms them.
 
 | tool | what it does |
 |---|---|
