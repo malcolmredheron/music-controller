@@ -117,7 +117,7 @@ signs in to the store. Run them; `eval-path` only forms them.
 | tool | what it does |
 |---|---|
 | `garmin-app` | caos-garmin's `rules/app` on `garmin/`: with `device=fr965`, `music.prg` to sideload; with no arguments, `music.iq`. Also `build.log`, `timings.txt` |
-| `garmin-beta` | caos-garmin's `rules/store` on `garmin/`, under the beta's app id: builds `music-beta.iq` and uploads it as the next version of the Connect IQ store beta (`scripts/garmin-build`'s `BETA_ID` and `BETA_STORE_ID`). Returns it with `upload.txt`, the version uploaded |
+| `garmin-beta` | caos-garmin's `rules/store` on `garmin/`, under the beta's app id: builds `music-beta.iq` and uploads it as the next version of the Connect IQ store beta (`scripts/garmin-build`'s `BETA_ID` and `BETA_STORE_ID`), named on the watch with that version ("Music Controller 1.0.12"). Returns it with `upload.txt`, the version uploaded |
 
 ### Getting a change onto the watch
 
