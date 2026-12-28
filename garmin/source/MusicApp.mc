@@ -30,6 +30,20 @@ class MusicState {
     var title as String = "Waiting for phone...";  // until the first state arrives
     var playing as Boolean = false;
     var volume as Number = -1;
+    // Watch-side: Up/Down press for volume (true) or skip (false). Kept in Storage, so it
+    // survives leaving the app.
+    var volumeMode as Boolean = false;
+}
+
+const MODE_KEY = "volumeMode";
+
+function loadMode() as Boolean {
+    var v = Application.Storage.getValue(MODE_KEY);
+    return v instanceof Boolean ? v : false;
+}
+
+function saveMode(volume as Boolean) as Void {
+    Application.Storage.setValue(MODE_KEY, volume);
 }
 
 // A music app that never plays anything on the watch: it offers no content, so the system never
