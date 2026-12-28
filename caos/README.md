@@ -137,45 +137,55 @@ and fetch it with caos' `sendme-export`.
 
 ### The secret
 
-One caos secret holds everything, as `key=value` lines (caos-garmin's
-README, "Secrets", lists every field). For this app:
+One caos secret holds the developer key, a Garmin sign-in for device
+files, and the store session. caos-garmin's `login` writes it, from the top
+of this repository on your own machine:
 
 ```bash
-{
-  echo "developer-key-base64=$(base64 -w0 ~/.Garmin/developer_key.der)"
-  # Device files: your Garmin account, if it has no two-step sign-in ...
-  echo "garmin-username=<you@example.com>"
-  echo "garmin-password=<password>"
-  # ... or else the SDK manager's token, after connect-iq-sdk-manager login here:
-  # echo "sdk-manager-token-base64=$(base64 -w0 ~/.Garmin/ConnectIQ/token.json)"
-  # The store: the account above, or else the request scripts/ciq-upload reads
-  # (lasts about two weeks, as there):
-  # echo "store-curl-base64=$(base64 -w0 < .ciq-upload/curl.txt)"
-} > <keys-dir>/garmin-music-controller.txt
-chmod 600 <keys-dir>/garmin-music-controller.txt
+nix run github:softmax-universe/caos-garmin#login -- \
+  --secrets-dir <your secrets directory> \
+  --reader 'git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-beta' \
+  --reader 'git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-app' \
+  --store-curl .ciq-upload/curl.txt
 ```
 
-The developer key must be the one every earlier upload was signed with.
-Grant the secret to the two tool directories:
+It reads `~/.Garmin/developer_key.der` (the key every earlier upload was
+signed with), asks you to accept Garmin's SDK agreement, opens Garmin's
+sign-in through connect-iq-sdk-manager (two-step sign-in works), and takes
+the store session from the request `scripts/ciq-upload cookies` reads
+(refresh `.ciq-upload/curl.txt` first if uploads say "signed out"). It
+writes `data/garmin.txt` and the spec `garmin` into the directory; then
+push it:
 
-```text
-# <secrets-dir>/garmin-music-controller
-value:@=../<keys-dir>/garmin-music-controller.txt
-# The newest 20 commits of master (push again after it moves):
-reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-beta
-reader:@@=git+https://github.com/malcolmredheron/music-controller?ref=refs/heads/master&dir=caos/garmin-app
-# Or whatever is in one caos session, as an agent edits it:
-reader:@=sources/music-controller/<layer>/caos/garmin-beta session=<session id>
-reader:@=sources/music-controller/<layer>/caos/garmin-app session=<session id>
+```bash
+caos-cli secrets-push --dir=<your secrets directory> --server=<your caos server>
 ```
 
-then `caos-cli secrets-push --dir=<secrets-dir> --server=<server>`. A
-session reader covers every edit an agent makes in that session, so it is
-the one to add for "change the app in caos and get it on the watch"; it
-needs a push per session. Without a grant that covers the version you run,
+The two readers grant the tools on master's newest 20 commits. For "change
+the app in caos and get it on the watch", also grant the tools in the caos
+session doing the work, which covers every edit there (one push per
+session):
+
+```bash
+nix run github:softmax-universe/caos-garmin#login -- \
+  --secrets-dir <your secrets directory> --skip-device-login \
+  --session-reader <session id> sources/music-controller/<layer>/caos/garmin-beta \
+  --session-reader <session id> sources/music-controller/<layer>/caos/garmin-app
+```
+
+Every two weeks or so, when the store session lapses, save a fresh
+`.ciq-upload/curl.txt` and renew only that field:
+
+```bash
+nix run github:softmax-universe/caos-garmin#login -- \
+  --secrets-dir <your secrets directory> --skip-device-login --store-curl .ciq-upload/curl.txt
+```
+
+Push again after each. Without a grant that covers the version you run,
 the tools fail with "no developer key", "no device files" or "no store
-sign-in". Moving `caos/` to another caos-garmin commit changes the curry
-directories, so a branch grant needs a push for the commits that do it.
+sign-in". A branch grant does not follow the branch, so push again after
+master moves; moving `caos/` to another caos-garmin commit changes the curry
+directories too.
 
 The local route (`nix develop .#garmin`, `garmin-build`) is unchanged and
 does the same; `garmin/README.md` describes it. The simulator stays local.
